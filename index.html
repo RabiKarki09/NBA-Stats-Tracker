@@ -952,6 +952,7 @@ function buildSlipText() {
   for (const [groupKey, groupLegs] of groups.entries()) {
     const g = gameCache.get(groupKey);
     const leagueKey = groupLegs[0].league || "nba";
+    const isSoccer = LEAGUES[leagueKey]?.sport === "soccer";
     const lgLabel = (LEAGUES[leagueKey] || LEAGUES.nba).label;
     const scoreStr = g?.teams?.length === 2
       ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score} (${g.shortDetail})`
@@ -967,7 +968,25 @@ function buildSlipText() {
       if (hit) hitCount++;
       const icon = hit ? "✅" : (p?._dnp ? "❌" : "⏳");
       const prog = val !== null ? ` (${val}/${leg.target})` : "";
-      lines.push(`${icon} ${p?._name || leg.player} — ${leg.target}+ ${statDef.label}${prog}`);
+
+      let statusTag = "";
+      if (p?._ejected) {
+        statusTag = isSoccer ? " · Red Card" : " · Ejected";
+      } else if (p?._dnp) {
+        statusTag = " · DNP";
+      } else if (g?.state === "in") {
+        if (!p) {
+          statusTag = " · Bench";
+        } else if (isSoccer) {
+          statusTag = p._active ? " · On Pitch" : (p._subbedOut ? " · Subbed Off" : " · Bench");
+        } else {
+          statusTag = p._active ? " · On Court" : " · Bench";
+        }
+      } else if (g?.state === "pre" && p) {
+        statusTag = p._starter ? " · Starter" : " · Bench";
+      }
+
+      lines.push(`${icon} ${p?._name || leg.player} — ${leg.target}+ ${statDef.label}${prog}${statusTag}`);
     }
     lines.push("");
   }
