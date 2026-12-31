@@ -219,7 +219,7 @@
   <header>
     <div class="brand">
       <span class="brand-dot"></span>
-      <h1>Live StatsHub</h1>
+      <h1>Live StatsHub · SYD</h1>
     </div>
     <span id="summaryPill" class="pill">0 / 0 Hit</span>
   </header>
@@ -230,7 +230,7 @@
         <option value="nba">NBA</option>
         <option value="nbl">NBL</option>
       </select>
-      <input id="slateDate" type="date" aria-label="Game date">
+      <input id="slateDate" type="date" aria-label="Sydney game date">
       <select id="gameSelect" class="grow" aria-label="Select game">
         <option value="">Loading games…</option>
       </select>
@@ -247,7 +247,7 @@
   </section>
 
   <div class="toolbar">
-    <span id="note" aria-live="polite">Ready.</span>
+    <span id="note" aria-live="polite">Ready (Sydney time).</span>
     <div class="toolbar-actions">
       <button id="refreshBtn" type="button">Refresh</button>
       <button id="shareBtn" type="button">Share Link</button>
@@ -258,9 +258,11 @@
   <main id="board"></main>
 
 <script>
+const SYD_TZ = "Australia/Sydney";
+
 const LEAGUES = {
-  nba: { label: "NBA", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/", tz: "America/New_York", regMin: 48, qMin: 12 },
-  nbl: { label: "NBL", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nbl/", tz: "Australia/Sydney", regMin: 40, qMin: 10 }
+  nba: { label: "NBA", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/", regMin: 48, qMin: 12 },
+  nbl: { label: "NBL", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nbl/", regMin: 40, qMin: 10 }
 };
 
 const STORAGE_KEY = "nba_live_tracker_v2";
@@ -284,6 +286,41 @@ const STATS = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+
+// Sydney date & time formatters
+const toSydYmd = d => new Intl.DateTimeFormat("en-CA", { timeZone: SYD_TZ }).format(new Date(d));
+
+const toSydTime = d => new Intl.DateTimeFormat("en-AU", {
+  timeZone: SYD_TZ,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZoneName: "short"
+}).format(new Date(d));
+
+const toSydDateTime = d => new Intl.DateTimeFormat("en-AU", {
+  timeZone: SYD_TZ,
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZoneName: "short"
+}).format(new Date(d));
+
+const toSydClock = d => new Intl.DateTimeFormat("en-AU", {
+  timeZone: SYD_TZ,
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: true,
+  timeZoneName: "short"
+}).format(new Date(d));
+
+function shiftYmd(dateStr, deltaDays) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10).replaceAll("-", "");
+}
 
 const parseStat = raw => {
   if (raw == null || raw === "--" || raw === "") return 0;
@@ -334,10 +371,6 @@ let busy = false;
 
 $("statSelect").innerHTML = Object.entries(STATS)
   .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
-
-const defaultDateForLeague = lg => new Intl.DateTimeFormat("en-CA", {
-  timeZone: (LEAGUES[lg] || LEAGUES.nba).tz
-}).format(new Date());
 
 async function getJson(leagueKey, path) {
   const base = (LEAGUES[leagueKey] || LEAGUES.nba).api;
@@ -404,27 +437,48 @@ function extractPlayers(summary) {
   return map;
 }
 
-async function loadSlate(leagueKey, dateStr) {
-  const ymd = dateStr.replaceAll("-", "");
+async function loadSlate(leagueKey, sydneyDateStr) {
   $("gameSelect").innerHTML = `<option value="">Loading ${LEAGUES[leagueKey].label} games…</option>`;
   $("playerSelect").innerHTML = `<option value="">Loading players…</option>`;
   $("customPlayerInput").classList.add("hidden");
+
   try {
-    const data = await getJson(leagueKey, `scoreboard?dates=${ymd}`);
-    slateGames = (data.events || []).map(e => {
-      const c = e.competitions?.[0];
-      const status = c?.status?.type?.shortDetail || "";
-      const teams = (c?.competitors || []).map(t => ({
-        id: t.team?.id,
-        abbr: t.team?.abbreviation || t.team?.shortDisplayName || ""
-      }));
-      return { id: e.id, name: e.shortName || e.name, status, teams };
-    });
+    // Query both the previous day and selected day (ESPN indexes by US calendar)
+    const queryDates = [shiftYmd(sydneyDateStr, -1), sydneyDateStr.replaceAll("-", "")];
+    const responses = await Promise.all(
+      queryDates.map(ymd => getJson(leagueKey, `scoreboard?dates=${ymd}`).catch(() => ({ events: [] })))
+    );
+
+    const seen = new Map();
+    for (const res of responses) {
+      for (const e of res.events || []) {
+        if (e.date && toSydYmd(e.date) === sydneyDateStr) {
+          seen.set(e.id, e);
+        }
+      }
+    }
+
+    slateGames = [...seen.values()]
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .map(e => {
+        const c = e.competitions?.[0];
+        const state = c?.status?.type?.state || "pre";
+        const status = state === "pre" && e.date
+          ? toSydTime(e.date)
+          : (c?.status?.type?.shortDetail || "");
+        const teams = (c?.competitors || []).map(t => ({
+          id: t.team?.id,
+          abbr: t.team?.abbreviation || t.team?.shortDisplayName || ""
+        }));
+        return { id: e.id, name: e.shortName || e.name, status, teams };
+      });
+
     if (!slateGames.length) {
-      $("gameSelect").innerHTML = `<option value="">No ${LEAGUES[leagueKey].label} games on this date</option>`;
+      $("gameSelect").innerHTML = `<option value="">No ${LEAGUES[leagueKey].label} games on this Sydney date</option>`;
       $("playerSelect").innerHTML = `<option value="">No players available</option>`;
       return;
     }
+
     $("gameSelect").innerHTML = slateGames
       .map(g => `<option value="${g.id}">${esc(g.name)} (${esc(g.status)})</option>`)
       .join("");
@@ -447,7 +501,6 @@ async function loadRosterForSelectedGame() {
   const byTeam = new Map();
 
   try {
-    // 1. Try live/completed boxscore players first
     const summary = await getJson(leagueKey, "summary?event=" + eventId);
     const boxPlayers = extractPlayers(summary);
     for (const p of boxPlayers.values()) {
@@ -456,7 +509,6 @@ async function loadRosterForSelectedGame() {
       byTeam.get(teamKey).push(p._name);
     }
 
-    // 2. If game hasn't tipped off yet (empty boxscore), pull both teams' rosters
     if (byTeam.size === 0) {
       const gameObj = slateGames.find(g => g.id === eventId);
       const rosterCalls = (gameObj?.teams || []).filter(t => t.id).map(async t => {
@@ -542,7 +594,7 @@ function renderScoreboard(g, fallbackName, leagueKey) {
 function render() {
   const board = $("board");
   if (!legs.length) {
-    board.innerHTML = `<div class="empty">Pick NBA or NBL above, choose a game and player, and add legs to start tracking.</div>`;
+    board.innerHTML = `<div class="empty">Pick NBA or NBL above, choose a game and player, and add legs to start tracking (all times in Sydney AEDT/AEST).</div>`;
     $("summaryPill").textContent = "0 / 0 Hit";
     $("summaryPill").classList.remove("all-hit");
     return;
@@ -674,7 +726,9 @@ async function refresh() {
         const state = status.type?.state || "pre";
         const period = Number(status.period) || 0;
         const displayClock = status.displayClock || "";
-        const shortDetail = status.type?.shortDetail || "";
+        const shortDetail = state === "pre" && c?.date
+          ? toSydDateTime(c.date)
+          : (status.type?.shortDetail || "");
         const completed = Boolean(status.type?.completed);
 
         const teams = (c?.competitors || []).map(t => ({
@@ -708,7 +762,7 @@ async function refresh() {
     render();
 
     const allFinal = results.every(([, info]) => info.completed);
-    const time = new Date().toLocaleTimeString();
+    const time = toSydClock(new Date());
     if (allFinal) {
       $("note").textContent = `Updated ${time} · All tracked games are final.`;
       stopPolling();
@@ -735,9 +789,7 @@ function stopPolling() {
 }
 
 $("leagueSelect").addEventListener("change", e => {
-  const lg = e.target.value;
-  $("slateDate").value = defaultDateForLeague(lg);
-  loadSlate(lg, $("slateDate").value);
+  loadSlate(e.target.value, $("slateDate").value);
 });
 
 $("slateDate").addEventListener("change", e => {
@@ -821,7 +873,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Boot
-$("slateDate").value = defaultDateForLeague($("leagueSelect").value);
+$("slateDate").value = toSydYmd(new Date());
 loadState();
 loadSlate($("leagueSelect").value, $("slateDate").value);
 render();
