@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>StatsHub Live — NBA & NBL Parlay Tracker</title>
+  <title>StatsHub Live — NBA, NBL & A-League Tracker</title>
   <style>
     :root {
       --bg: #090d16;
@@ -70,7 +70,7 @@
       min-height: 2.4rem;
     }
     input:focus, select:focus { outline: none; border-color: var(--green); }
-    select.league { width: 5.5rem; font-weight: 700; }
+    select.league { width: 6.8rem; font-weight: 700; }
     input[type="date"] { width: 9.2rem; color-scheme: dark; }
     select.grow, input.grow { flex: 1 1 11rem; min-width: 0; }
     input.num { width: 5.1rem; }
@@ -135,6 +135,8 @@
     .team-cell { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
     .team-logo { width: 20px; height: 20px; object-fit: contain; }
     .team-total { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+    .card-yc { color: var(--amber); font-weight: 700; }
+    .card-rc { color: var(--red); font-weight: 700; }
     .last-play {
       margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid var(--border);
       font-size: 0.76rem; color: var(--muted); white-space: nowrap;
@@ -229,6 +231,7 @@
       <select id="leagueSelect" class="league" aria-label="League">
         <option value="nba">NBA</option>
         <option value="nbl">NBL</option>
+        <option value="aleague">A-League</option>
       </select>
       <input id="slateDate" type="date" aria-label="Sydney game date">
       <select id="gameSelect" class="grow" aria-label="Select game">
@@ -250,6 +253,7 @@
     <span id="note" aria-live="polite">Ready (Sydney time).</span>
     <div class="toolbar-actions">
       <button id="refreshBtn" type="button">Refresh</button>
+      <button id="copyTextBtn" type="button">Copy Text</button>
       <button id="shareBtn" type="button">Share Link</button>
       <button id="clearBtn" type="button">Clear Slip</button>
     </div>
@@ -261,14 +265,15 @@
 const SYD_TZ = "Australia/Sydney";
 
 const LEAGUES = {
-  nba: { label: "NBA", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/", regMin: 48, qMin: 12 },
-  nbl: { label: "NBL", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nbl/", regMin: 40, qMin: 10 }
+  nba:     { label: "NBA",      sport: "basketball", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/", regMin: 48, qMin: 12 },
+  nbl:     { label: "NBL",      sport: "basketball", api: "https://site.api.espn.com/apis/site/v2/sports/basketball/nbl/", regMin: 40, qMin: 10 },
+  aleague: { label: "A-League", sport: "soccer",     api: "https://site.api.espn.com/apis/site/v2/sports/soccer/aus.1/",   regMin: 90, qMin: 45 }
 };
 
 const STORAGE_KEY = "nba_live_tracker_v2";
 const POLL_MS = 15000;
 
-const STATS = {
+const BASKETBALL_STATS = {
   PTS:  { keys: ["PTS"], label: "PTS" },
   REB:  { keys: ["REB"], label: "REB" },
   AST:  { keys: ["AST"], label: "AST" },
@@ -283,38 +288,35 @@ const STATS = {
   FGM:  { keys: ["FGM"], label: "FGM" }
 };
 
+const SOCCER_STATS = {
+  G:  { keys: ["G"], label: "Goals" },
+  A:  { keys: ["A"], label: "Assists" },
+  GA: { keys: ["G","A"], label: "G+A" },
+  SH: { keys: ["SH"], label: "Shots" },
+  ST: { keys: ["ST"], label: "SOT" },
+  FC: { keys: ["FC"], label: "Fouls" },
+  YC: { keys: ["YC"], label: "Yellow Card" },
+  SV: { keys: ["SV"], label: "Saves" }
+};
+
+const getStatsMap = leagueKey => (LEAGUES[leagueKey]?.sport === "soccer" ? SOCCER_STATS : BASKETBALL_STATS);
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
-// Sydney date & time formatters
 const toSydYmd = d => new Intl.DateTimeFormat("en-CA", { timeZone: SYD_TZ }).format(new Date(d));
 
 const toSydTime = d => new Intl.DateTimeFormat("en-AU", {
-  timeZone: SYD_TZ,
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZoneName: "short"
+  timeZone: SYD_TZ, hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "short"
 }).format(new Date(d));
 
 const toSydDateTime = d => new Intl.DateTimeFormat("en-AU", {
-  timeZone: SYD_TZ,
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZoneName: "short"
+  timeZone: SYD_TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "short"
 }).format(new Date(d));
 
 const toSydClock = d => new Intl.DateTimeFormat("en-AU", {
-  timeZone: SYD_TZ,
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: true,
-  timeZoneName: "short"
+  timeZone: SYD_TZ, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true, timeZoneName: "short"
 }).format(new Date(d));
 
 function shiftYmd(dateStr, deltaDays) {
@@ -341,6 +343,13 @@ function parseClockSeconds(displayClock) {
 
 function formatTotalRemaining(period, displayClock, state, leagueKey) {
   const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
+  if (cfg.sport === "soccer") {
+    if (state === "post") return { text: "FT", elapsedMin: 90, regMin: 90 };
+    if (state === "pre") return { text: "90' left", elapsedMin: 0, regMin: 90 };
+    const min = parseInt(String(displayClock || "").replace(/[^\d]/g, ""), 10) || 0;
+    const rem = Math.max(0, 90 - min);
+    return { text: `${rem}' left`, elapsedMin: min, regMin: 90 };
+  }
   if (state === "post") return { text: "0:00 left", elapsedMin: cfg.regMin, regMin: cfg.regMin };
   if (state === "pre") return { text: `${cfg.regMin}:00 left`, elapsedMin: 0, regMin: cfg.regMin };
   const qSec = parseClockSeconds(displayClock);
@@ -369,8 +378,11 @@ let prevValues = new Map();
 let timer = null;
 let busy = false;
 
-$("statSelect").innerHTML = Object.entries(STATS)
-  .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+function populateStatOptions(leagueKey) {
+  const map = getStatsMap(leagueKey);
+  $("statSelect").innerHTML = Object.entries(map)
+    .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+}
 
 async function getJson(leagueKey, path) {
   const base = (LEAGUES[leagueKey] || LEAGUES.nba).api;
@@ -399,8 +411,73 @@ function loadState() {
   } catch { legs = []; }
 }
 
-function extractPlayers(summary) {
+function extractSoccerTeamStats(summary) {
+  const byTeamId = new Map();
+  for (const t of summary.boxscore?.teams || []) {
+    const id = String(t.team?.id || "");
+    if (!id) continue;
+    const s = { shots: "–", sot: "–", corners: "–", yc: "0", rc: "0" };
+    for (const st of t.statistics || []) {
+      const nm = (st.name || "").toLowerCase();
+      const lbl = (st.label || "").toLowerCase();
+      const val = st.displayValue ?? "0";
+      if (nm === "totalshots" || lbl === "shots") s.shots = val;
+      else if (nm === "shotsontarget" || lbl === "shots on goal" || lbl === "on target") s.sot = val;
+      else if (nm === "woncorners" || nm === "corners" || lbl === "corners") s.corners = val;
+      else if (nm === "yellowcards" || lbl === "yellow cards") s.yc = val;
+      else if (nm === "redcards" || lbl === "red cards") s.rc = val;
+    }
+    byTeamId.set(id, s);
+  }
+  return byTeamId;
+}
+
+function extractPlayers(summary, leagueKey) {
   const map = new Map();
+  if (LEAGUES[leagueKey]?.sport === "soccer") {
+    for (const side of summary.rosters || []) {
+      const abbr = side.team?.abbreviation || side.team?.shortDisplayName || "";
+      for (const r of side.roster || []) {
+        const name = r.athlete?.displayName || r.athlete?.fullName;
+        if (!name) continue;
+        const subbedIn = Boolean(r.subbedIn);
+        const subbedOut = Boolean(r.subbedOut);
+        const starter = Boolean(r.starter);
+        const onPitch = (starter && !subbedOut) || (subbedIn && !subbedOut) || Boolean(r.active);
+        const stats = {
+          _name: name,
+          _team: abbr,
+          _jersey: r.jersey || r.athlete?.jersey || "",
+          _pos: r.position?.abbreviation || r.athlete?.position?.abbreviation || "",
+          _headshot: r.athlete?.headshot?.href || "",
+          _active: onPitch,
+          _subbedOut: subbedOut,
+          _starter: starter,
+          _dnp: !starter && !subbedIn && summary.header?.competitions?.[0]?.status?.type?.completed,
+          _ejected: false,
+          _reason: "",
+          _raw: {},
+          G: 0, A: 0, SH: 0, ST: 0, FC: 0, YC: 0, RC: 0, SV: 0
+        };
+        for (const st of r.stats || []) {
+          const val = parseStat(st.value ?? st.displayValue);
+          const abbrKey = (st.abbreviation || "").toUpperCase();
+          const nm = (st.name || "").toLowerCase();
+          if (abbrKey === "G" || nm === "totalgoals" || nm === "goals") stats.G = val;
+          if (abbrKey === "A" || nm === "goalassists" || nm === "assists") stats.A = val;
+          if (abbrKey === "SH" || nm === "totalshots") stats.SH = val;
+          if (abbrKey === "ST" || abbrKey === "SOG" || nm === "shotsontarget") stats.ST = val;
+          if (abbrKey === "FC" || nm === "foulscommitted") stats.FC = val;
+          if (abbrKey === "YC" || nm === "yellowcards") stats.YC = val;
+          if (abbrKey === "RC" || nm === "redcards") { stats.RC = val; if (val > 0) stats._ejected = true; }
+          if (abbrKey === "SV" || nm === "saves") stats.SV = val;
+        }
+        map.set(norm(name), stats);
+      }
+    }
+    return map;
+  }
+
   for (const team of summary.boxscore?.players || []) {
     const abbr = team.team?.abbreviation || "";
     for (const group of team.statistics || []) {
@@ -443,7 +520,6 @@ async function loadSlate(leagueKey, sydneyDateStr) {
   $("customPlayerInput").classList.add("hidden");
 
   try {
-    // Query both the previous day and selected day (ESPN indexes by US calendar)
     const queryDates = [shiftYmd(sydneyDateStr, -1), sydneyDateStr.replaceAll("-", "")];
     const responses = await Promise.all(
       queryDates.map(ymd => getJson(leagueKey, `scoreboard?dates=${ymd}`).catch(() => ({ events: [] })))
@@ -499,33 +575,58 @@ async function loadRosterForSelectedGame() {
 
   sel.innerHTML = `<option value="">Loading players…</option>`;
   const byTeam = new Map();
+  const addPlayer = (team, name) => {
+    if (!name) return;
+    const key = team || "Players";
+    if (!byTeam.has(key)) byTeam.set(key, new Map());
+    byTeam.get(key).set(norm(name), name);
+  };
+
+  const gameObj = slateGames.find(g => g.id === eventId);
+  const teams = (gameObj?.teams || []).filter(t => t.id);
 
   try {
     const summary = await getJson(leagueKey, "summary?event=" + eventId);
-    const boxPlayers = extractPlayers(summary);
+    const boxPlayers = extractPlayers(summary, leagueKey);
     for (const p of boxPlayers.values()) {
-      const teamKey = p._team || "Players";
-      if (!byTeam.has(teamKey)) byTeam.set(teamKey, []);
-      byTeam.get(teamKey).push(p._name);
+      addPlayer(p._team, p._name);
     }
 
-    if (byTeam.size === 0) {
-      const gameObj = slateGames.find(g => g.id === eventId);
-      const rosterCalls = (gameObj?.teams || []).filter(t => t.id).map(async t => {
+    if (leagueKey === "nbl") {
+      await Promise.all(teams.map(async t => {
+        const abbr = t.abbr || "Team";
+        await Promise.all([
+          getJson("nbl", `teams/${t.id}/roster`).then(r => {
+            const list = (r.athletes || []).flatMap(item => item.items ? item.items : [item]);
+            list.forEach(a => addPlayer(abbr, a.displayName || a.fullName));
+          }).catch(() => {}),
+          getJson("nbl", `teams/${t.id}/schedule`).then(async sched => {
+            const done = (sched.events || []).filter(ev =>
+              ev.id !== eventId && ev.competitions?.[0]?.status?.type?.completed
+            );
+            const lastEv = done[done.length - 1];
+            if (!lastEv?.id) return;
+            const lastSum = await getJson("nbl", "summary?event=" + lastEv.id);
+            for (const p of extractPlayers(lastSum, "nbl").values()) {
+              if (p._team === abbr) addPlayer(abbr, p._name);
+            }
+          }).catch(() => {})
+        ]);
+      }));
+    } else if (byTeam.size === 0) {
+      await Promise.all(teams.map(async t => {
         try {
           const r = await getJson(leagueKey, `teams/${t.id}/roster`);
           const list = (r.athletes || []).flatMap(item => item.items ? item.items : [item]);
-          const names = list.map(a => a.displayName || a.fullName).filter(Boolean);
-          if (names.length) byTeam.set(t.abbr || "Team", names);
+          list.forEach(a => addPlayer(t.abbr || "Team", a.displayName || a.fullName));
         } catch {}
-      });
-      await Promise.all(rosterCalls);
+      }));
     }
   } catch {}
 
   let optionsHtml = `<option value="">Select player…</option>`;
-  for (const [team, names] of byTeam.entries()) {
-    const sorted = [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  for (const [team, nameMap] of byTeam.entries()) {
+    const sorted = [...nameMap.values()].sort((a, b) => a.localeCompare(b));
     optionsHtml += `<optgroup label="${esc(team)}">` +
       sorted.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") +
       `</optgroup>`;
@@ -535,12 +636,11 @@ async function loadRosterForSelectedGame() {
 }
 
 function renderScoreboard(g, fallbackName, leagueKey) {
-  const lgBadge = `<span class="badge">${esc((LEAGUES[leagueKey] || LEAGUES.nba).label)}</span>`;
+  const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
+  const lgBadge = `<span class="badge">${esc(cfg.label)}</span>`;
   if (!g) {
     return `<div class="scoreboard">${lgBadge} <strong>${esc(fallbackName)}</strong> <span class="badge">Loading…</span></div>`;
   }
-  const maxPeriods = Math.max(4, ...g.teams.map(t => t.linescores.length));
-  const qHeaders = Array.from({ length: maxPeriods }, (_, i) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
 
   const isLive = g.state === "in";
   const statusBadge = isLive
@@ -558,21 +658,49 @@ function renderScoreboard(g, fallbackName, leagueKey) {
     const leader = t1.score > t2.score ? t1.abbr : (t2.score > t1.score ? t2.abbr : "TIED");
     if (diff === 0) {
       marginBadge = `<span class="badge">TIED</span>`;
-    } else if (isLive && g.period >= 4 && diff >= 18) {
+    } else if (cfg.sport === "basketball" && isLive && g.period >= 4 && diff >= 18) {
       marginBadge = `<span class="badge danger">⚠ ${leader} +${diff} (Blowout)</span>`;
     } else {
       marginBadge = `<span class="badge">${leader} +${diff}</span>`;
     }
   }
 
-  const rows = g.teams.map(t => {
-    const cells = qHeaders.map((_, i) => `<td>${esc(t.linescores[i] ?? "–")}</td>`).join("");
-    return `<tr>
-      <td><div class="team-cell">${t.logo ? `<img class="team-logo" src="${esc(t.logo)}" alt="">` : ""}${esc(t.abbr)}</div></td>
-      ${cells}
-      <td class="team-total">${t.score}</td>
-    </tr>`;
-  }).join("");
+  let bodyHtml = "";
+  if (cfg.sport === "soccer") {
+    const rows = g.teams.map(t => {
+      const ts = t.teamStats || { shots: "–", sot: "–", corners: "–", yc: "0", rc: "0" };
+      const ycCls = Number(ts.yc) > 0 ? "card-yc" : "";
+      const rcCls = Number(ts.rc) > 0 ? "card-rc" : "";
+      return `<tr>
+        <td><div class="team-cell">${t.logo ? `<img class="team-logo" src="${esc(t.logo)}" alt="">` : ""}${esc(t.abbr)}</div></td>
+        <td class="team-total">${t.score}</td>
+        <td>${esc(ts.shots)}</td>
+        <td>${esc(ts.sot)}</td>
+        <td>${esc(ts.corners)}</td>
+        <td class="${ycCls}">${esc(ts.yc)}</td>
+        <td class="${rcCls}">${esc(ts.rc)}</td>
+      </tr>`;
+    }).join("");
+    bodyHtml = `<table class="linescore">
+      <thead><tr><th>Team</th><th>G</th><th>SH</th><th>SOT</th><th>COR</th><th>YC</th><th>RC</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  } else {
+    const maxPeriods = Math.max(4, ...g.teams.map(t => t.linescores.length));
+    const qHeaders = Array.from({ length: maxPeriods }, (_, i) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
+    const rows = g.teams.map(t => {
+      const cells = qHeaders.map((_, i) => `<td>${esc(t.linescores[i] ?? "–")}</td>`).join("");
+      return `<tr>
+        <td><div class="team-cell">${t.logo ? `<img class="team-logo" src="${esc(t.logo)}" alt="">` : ""}${esc(t.abbr)}</div></td>
+        ${cells}
+        <td class="team-total">${t.score}</td>
+      </tr>`;
+    }).join("");
+    bodyHtml = `<table class="linescore">
+      <thead><tr><th>Team</th>${qHeaders.map(q => `<th>${q}</th>`).join("")}<th>T</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
 
   const playHtml = g.lastPlay
     ? `<div class="last-play"><strong>Last:</strong> ${esc(g.lastPlay)}</div>`
@@ -583,10 +711,7 @@ function renderScoreboard(g, fallbackName, leagueKey) {
       <div class="sb-badges">${lgBadge}${statusBadge}${timeBadge}</div>
       <div class="sb-badges">${marginBadge}</div>
     </div>
-    <table class="linescore">
-      <thead><tr><th>Team</th>${qHeaders.map(q => `<th>${q}</th>`).join("")}<th>T</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+    ${bodyHtml}
     ${playHtml}
   </div>`;
 }
@@ -594,7 +719,7 @@ function renderScoreboard(g, fallbackName, leagueKey) {
 function render() {
   const board = $("board");
   if (!legs.length) {
-    board.innerHTML = `<div class="empty">Pick NBA or NBL above, choose a game and player, and add legs to start tracking (all times in Sydney AEDT/AEST).</div>`;
+    board.innerHTML = `<div class="empty">Pick NBA, NBL, or A-League above, choose a game and player, and add legs to start tracking (Sydney AEDT/AEST).</div>`;
     $("summaryPill").textContent = "0 / 0 Hit";
     $("summaryPill").classList.remove("all-hit");
     return;
@@ -613,10 +738,12 @@ function render() {
   for (const [groupKey, groupLegs] of groups.entries()) {
     const g = gameCache.get(groupKey);
     const leagueKey = groupLegs[0].league || "nba";
+    const isSoccer = LEAGUES[leagueKey]?.sport === "soccer";
     html += `<div class="game-group">${renderScoreboard(g, groupLegs[0].gameName || "Game", leagueKey)}`;
 
     for (const leg of groupLegs) {
-      const statDef = STATS[leg.stat] || STATS.PTS;
+      const statMap = getStatsMap(leagueKey);
+      const statDef = statMap[leg.stat] || Object.values(statMap)[0];
       const p = g?.players?.get(norm(leg.player));
       const val = p ? statDef.keys.reduce((s, k) => s + (p[k] || 0), 0) : null;
       const hit = val !== null && val >= leg.target;
@@ -629,12 +756,18 @@ function render() {
       const pct = val !== null ? Math.min(100, (val / leg.target) * 100) : 0;
 
       let courtBadge = "";
-      if (p?._ejected) courtBadge = `<span class="badge danger">Ejected</span>`;
+      if (p?._ejected) courtBadge = `<span class="badge danger">${isSoccer ? "Red Card" : "Ejected"}</span>`;
       else if (p?._dnp) courtBadge = `<span class="badge danger">DNP</span>`;
       else if (g?.state === "in" && p) {
-        courtBadge = p._active
-          ? `<span class="badge live"><span class="pulse"></span>On Court</span>`
-          : `<span class="badge">Bench</span>`;
+        if (isSoccer) {
+          courtBadge = p._active
+            ? `<span class="badge live"><span class="pulse"></span>On Pitch</span>`
+            : (p._subbedOut ? `<span class="badge warn">Subbed Off</span>` : `<span class="badge">Bench</span>`);
+        } else {
+          courtBadge = p._active
+            ? `<span class="badge live"><span class="pulse"></span>On Court</span>`
+            : `<span class="badge">Bench</span>`;
+        }
       } else if (g?.state === "post") {
         courtBadge = `<span class="badge">Final</span>`;
       }
@@ -649,7 +782,7 @@ function render() {
       } else {
         const need = (leg.target - val).toFixed(leg.target % 1 ? 1 : 0);
         let paceStr = "";
-        if (g?.state === "in" && g.remaining.elapsedMin >= 3) {
+        if (!isSoccer && g?.state === "in" && g.remaining.elapsedMin >= 3) {
           const proj = (val / g.remaining.elapsedMin) * g.remaining.regMin;
           const cls = proj >= leg.target ? "pace-good" : "pace-warn";
           paceStr = ` · <span class="${cls}">Pace ${proj.toFixed(1)}</span>`;
@@ -658,16 +791,31 @@ function render() {
       }
 
       const keysSet = new Set(statDef.keys);
-      const boxHtml = p ? `<div class="box-strip">
-        <div class="stat-chip ${keysSet.has("PTS") ? "hi" : ""}"><b>${p.PTS ?? 0}</b><span>PTS</span></div>
-        <div class="stat-chip ${keysSet.has("REB") ? "hi" : ""}"><b>${p.REB ?? 0}</b><span>REB</span></div>
-        <div class="stat-chip ${keysSet.has("AST") ? "hi" : ""}"><b>${p.AST ?? 0}</b><span>AST</span></div>
-        <div class="stat-chip ${keysSet.has("3PM") ? "hi" : ""}"><b>${esc(p._raw["3PT"] ?? "0-0")}</b><span>3PT</span></div>
-        <div class="stat-chip ${keysSet.has("FGM") ? "hi" : ""}"><b>${esc(p._raw["FG"] ?? "0-0")}</b><span>FG</span></div>
-        <div class="stat-chip"><b>${p.MIN ?? 0}</b><span>MIN</span></div>
-        <div class="stat-chip ${(p.PF >= 4) ? "foul-warn" : ""}"><b>${p.PF ?? 0}</b><span>PF</span></div>
-        <div class="stat-chip"><b>${esc(p._raw["+/-"] ?? "0")}</b><span>+/-</span></div>
-      </div>` : "";
+      let boxHtml = "";
+      if (p) {
+        if (isSoccer) {
+          boxHtml = `<div class="box-strip">
+            <div class="stat-chip ${keysSet.has("G") ? "hi" : ""}"><b>${p.G ?? 0}</b><span>G</span></div>
+            <div class="stat-chip ${keysSet.has("A") ? "hi" : ""}"><b>${p.A ?? 0}</b><span>A</span></div>
+            <div class="stat-chip ${keysSet.has("SH") ? "hi" : ""}"><b>${p.SH ?? 0}</b><span>SH</span></div>
+            <div class="stat-chip ${keysSet.has("ST") ? "hi" : ""}"><b>${p.ST ?? 0}</b><span>SOT</span></div>
+            <div class="stat-chip ${keysSet.has("FC") ? "hi" : ""}"><b>${p.FC ?? 0}</b><span>FC</span></div>
+            <div class="stat-chip ${(p.YC > 0) ? "foul-warn" : ""}"><b>${p.YC ?? 0}</b><span>YC</span></div>
+            <div class="stat-chip ${keysSet.has("SV") ? "hi" : ""}"><b>${p.SV ?? 0}</b><span>SV</span></div>
+          </div>`;
+        } else {
+          boxHtml = `<div class="box-strip">
+            <div class="stat-chip ${keysSet.has("PTS") ? "hi" : ""}"><b>${p.PTS ?? 0}</b><span>PTS</span></div>
+            <div class="stat-chip ${keysSet.has("REB") ? "hi" : ""}"><b>${p.REB ?? 0}</b><span>REB</span></div>
+            <div class="stat-chip ${keysSet.has("AST") ? "hi" : ""}"><b>${p.AST ?? 0}</b><span>AST</span></div>
+            <div class="stat-chip ${keysSet.has("3PM") ? "hi" : ""}"><b>${esc(p._raw["3PT"] ?? "0-0")}</b><span>3PT</span></div>
+            <div class="stat-chip ${keysSet.has("FGM") ? "hi" : ""}"><b>${esc(p._raw["FG"] ?? "0-0")}</b><span>FG</span></div>
+            <div class="stat-chip"><b>${p.MIN ?? 0}</b><span>MIN</span></div>
+            <div class="stat-chip ${(p.PF >= 4) ? "foul-warn" : ""}"><b>${p.PF ?? 0}</b><span>PF</span></div>
+            <div class="stat-chip"><b>${esc(p._raw["+/-"] ?? "0")}</b><span>+/-</span></div>
+          </div>`;
+        }
+      }
 
       const avatar = p?._headshot
         ? `<img class="avatar" src="${esc(p._headshot)}" alt="">`
@@ -730,19 +878,33 @@ async function refresh() {
           ? toSydDateTime(c.date)
           : (status.type?.shortDetail || "");
         const completed = Boolean(status.type?.completed);
+        const soccerTeamStats = LEAGUES[leagueKey]?.sport === "soccer"
+          ? extractSoccerTeamStats(d)
+          : new Map();
 
         const teams = (c?.competitors || []).map(t => ({
-          abbr: t.team?.abbreviation || "",
+          id: String(t.team?.id || ""),
+          abbr: t.team?.abbreviation || t.team?.shortDisplayName || "",
           logo: t.team?.logos?.[0]?.href || "",
           score: Number(t.score) || 0,
-          linescores: (t.linescores || []).map(ls => ls.displayValue ?? ls.value ?? "–")
+          linescores: (t.linescores || []).map(ls => ls.displayValue ?? ls.value ?? "–"),
+          teamStats: soccerTeamStats.get(String(t.team?.id || "")) || null
         }));
 
-        const plays = d.plays || [];
-        const lastPlayObj = plays[plays.length - 1];
-        const lastPlay = lastPlayObj?.text
-          ? `${lastPlayObj.clock?.displayValue ? `(${lastPlayObj.clock.displayValue}) ` : ""}${lastPlayObj.text}`
-          : "";
+        let lastPlay = "";
+        if (LEAGUES[leagueKey]?.sport === "soccer") {
+          const evs = d.keyEvents || [];
+          const lastEv = evs[evs.length - 1];
+          if (lastEv?.text) {
+            lastPlay = `${lastEv.clock?.displayValue ? `(${lastEv.clock.displayValue}) ` : ""}${lastEv.text}`;
+          }
+        } else {
+          const plays = d.plays || [];
+          const lastPlayObj = plays[plays.length - 1];
+          if (lastPlayObj?.text) {
+            lastPlay = `${lastPlayObj.clock?.displayValue ? `(${lastPlayObj.clock.displayValue}) ` : ""}${lastPlayObj.text}`;
+          }
+        }
 
         return [key, {
           state,
@@ -753,7 +915,7 @@ async function refresh() {
           remaining: formatTotalRemaining(period, displayClock, state, leagueKey),
           teams,
           lastPlay,
-          players: extractPlayers(d)
+          players: extractPlayers(d, leagueKey)
         }];
       })
     );
@@ -777,6 +939,42 @@ async function refresh() {
   }
 }
 
+function buildSlipText() {
+  const groups = new Map();
+  let hitCount = 0;
+  for (const leg of legs) {
+    const key = `${leg.league || "nba"}:${leg.eventId}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(leg);
+  }
+
+  const lines = [];
+  for (const [groupKey, groupLegs] of groups.entries()) {
+    const g = gameCache.get(groupKey);
+    const leagueKey = groupLegs[0].league || "nba";
+    const lgLabel = (LEAGUES[leagueKey] || LEAGUES.nba).label;
+    const scoreStr = g?.teams?.length === 2
+      ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score} (${g.shortDetail})`
+      : (groupLegs[0].gameName || "Game");
+    lines.push(`[${lgLabel}] ${scoreStr}`);
+
+    for (const leg of groupLegs) {
+      const statMap = getStatsMap(leagueKey);
+      const statDef = statMap[leg.stat] || Object.values(statMap)[0];
+      const p = g?.players?.get(norm(leg.player));
+      const val = p ? statDef.keys.reduce((s, k) => s + (p[k] || 0), 0) : null;
+      const hit = val !== null && val >= leg.target;
+      if (hit) hitCount++;
+      const icon = hit ? "✅" : (p?._dnp ? "❌" : "⏳");
+      const prog = val !== null ? ` (${val}/${leg.target})` : "";
+      lines.push(`${icon} ${p?._name || leg.player} — ${leg.target}+ ${statDef.label}${prog}`);
+    }
+    lines.push("");
+  }
+
+  return `📊 Live StatsHub Slip (${hitCount}/${legs.length} Hit)\n\n${lines.join("\n").trim()}`;
+}
+
 function startPolling() {
   if (timer) return;
   timer = setInterval(() => {
@@ -789,7 +987,9 @@ function stopPolling() {
 }
 
 $("leagueSelect").addEventListener("change", e => {
-  loadSlate(e.target.value, $("slateDate").value);
+  const lg = e.target.value;
+  populateStatOptions(lg);
+  loadSlate(lg, $("slateDate").value);
 });
 
 $("slateDate").addEventListener("change", e => {
@@ -856,6 +1056,17 @@ $("clearBtn").addEventListener("click", () => {
   $("note").textContent = "Slip cleared.";
 });
 
+$("copyTextBtn").addEventListener("click", async () => {
+  if (!legs.length) return;
+  const text = buildSlipText();
+  try {
+    await navigator.clipboard.writeText(text);
+    $("note").textContent = "Slip copied as text — ready to paste.";
+  } catch {
+    prompt("Copy your slip text:", text);
+  }
+});
+
 $("shareBtn").addEventListener("click", async () => {
   if (!legs.length) return;
   const payload = btoa(encodeURIComponent(JSON.stringify(legs)));
@@ -873,6 +1084,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // Boot
+populateStatOptions($("leagueSelect").value);
 $("slateDate").value = toSydYmd(new Date());
 loadState();
 loadSlate($("leagueSelect").value, $("slateDate").value);
