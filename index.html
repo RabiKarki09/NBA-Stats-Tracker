@@ -85,6 +85,12 @@
       padding: 0.2rem 0.4rem; min-height: auto;
     }
     button.ghost:hover { color: var(--red); }
+    button.copy-mini {
+      font-size: 0.68rem; font-weight: 700; padding: 0.18rem 0.5rem;
+      min-height: auto; border-radius: 6px; background: var(--surface-2);
+      color: var(--text); border: 1px solid var(--border);
+    }
+    button.copy-mini:hover { border-color: var(--green); color: var(--green); }
     .hidden { display: none !important; }
 
     .toolbar {
@@ -126,7 +132,7 @@
     }
 
     .linescore { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    .linescore th, .linescore td { padding: 0.24rem 0.35rem; text-align: center; }
+    .linescore th, .linescore td { padding: 0.24rem 0.3rem; text-align: center; }
     .linescore th {
       color: var(--muted); font-size: 0.7rem; font-weight: 600;
       border-bottom: 1px solid var(--border);
@@ -134,7 +140,8 @@
     .linescore th:first-child, .linescore td:first-child { text-align: left; padding-left: 0; }
     .team-cell { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
     .team-logo { width: 20px; height: 20px; object-fit: contain; }
-    .team-total { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+    .team-total { font-size: 0.95rem; font-weight: 800; color: var(--text); border-left: 1px solid var(--border); }
+    .team-stat { font-weight: 700; color: var(--blue); }
     .card-yc { color: var(--amber); font-weight: 700; }
     .card-rc { color: var(--red); font-weight: 700; }
     .last-play {
@@ -253,7 +260,8 @@
     <span id="note" aria-live="polite">Ready (Sydney time).</span>
     <div class="toolbar-actions">
       <button id="refreshBtn" type="button">Refresh</button>
-      <button id="copyTextBtn" type="button">Copy Text</button>
+      <button id="copyTextBtn" type="button">Copy Slip</button>
+      <button id="copyTeamsBtn" type="button">Copy Teams</button>
       <button id="shareBtn" type="button">Share Link</button>
       <button id="clearBtn" type="button">Clear Slip</button>
     </div>
@@ -428,6 +436,46 @@ function extractSoccerTeamStats(summary) {
       else if (nm === "redcards" || lbl === "red cards") s.rc = val;
     }
     byTeamId.set(id, s);
+  }
+  return byTeamId;
+}
+
+function extractBasketballTeamStats(summary) {
+  const byTeamId = new Map();
+  for (const t of summary.boxscore?.teams || []) {
+    const id = String(t.team?.id || "");
+    if (!id) continue;
+    const s = { reb: null, ast: null };
+    for (const st of t.statistics || []) {
+      const nm = (st.name || "").toLowerCase();
+      const lbl = (st.label || "").toLowerCase();
+      const val = st.displayValue ?? "";
+      if (nm === "totalrebounds" || nm === "rebounds" || lbl === "rebounds") s.reb = val;
+      else if (nm === "assists" || lbl === "assists") s.ast = val;
+    }
+    byTeamId.set(id, s);
+  }
+  // Fallback: sum from player boxscore if team totals aren't populated
+  for (const team of summary.boxscore?.players || []) {
+    const id = String(team.team?.id || "");
+    if (!id) continue;
+    const cur = byTeamId.get(id) || { reb: null, ast: null };
+    if (cur.reb !== null && cur.ast !== null) continue;
+    let rebSum = 0, astSum = 0, found = false;
+    for (const group of team.statistics || []) {
+      const keys = group.names || group.labels || [];
+      const rIdx = keys.indexOf("REB");
+      const aIdx = keys.indexOf("AST");
+      for (const a of group.athletes || []) {
+        if (rIdx >= 0 && a.stats?.[rIdx] != null) { rebSum += parseStat(a.stats[rIdx]); found = true; }
+        if (aIdx >= 0 && a.stats?.[aIdx] != null) { astSum += parseStat(a.stats[aIdx]); found = true; }
+      }
+    }
+    if (found) {
+      if (cur.reb === null) cur.reb = String(rebSum);
+      if (cur.ast === null) cur.ast = String(astSum);
+      byTeamId.set(id, cur);
+    }
   }
   return byTeamId;
 }
@@ -635,7 +683,7 @@ async function loadRosterForSelectedGame() {
   sel.innerHTML = optionsHtml;
 }
 
-function renderScoreboard(g, fallbackName, leagueKey) {
+function renderScoreboard(g, fallbackName, leagueKey, groupKey) {
   const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
   const lgBadge = `<span class="badge">${esc(cfg.label)}</span>`;
   if (!g) {
@@ -665,6 +713,8 @@ function renderScoreboard(g, fallbackName, leagueKey) {
     }
   }
 
+  const copyTeamBtn = `<button class="copy-mini" type="button" data-copy-team="${esc(groupKey)}" title="Copy team stats">Copy Team</button>`;
+
   let bodyHtml = "";
   if (cfg.sport === "soccer") {
     const rows = g.teams.map(t => {
@@ -689,15 +739,18 @@ function renderScoreboard(g, fallbackName, leagueKey) {
     const maxPeriods = Math.max(4, ...g.teams.map(t => t.linescores.length));
     const qHeaders = Array.from({ length: maxPeriods }, (_, i) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
     const rows = g.teams.map(t => {
+      const ts = t.teamStats || {};
       const cells = qHeaders.map((_, i) => `<td>${esc(t.linescores[i] ?? "–")}</td>`).join("");
       return `<tr>
         <td><div class="team-cell">${t.logo ? `<img class="team-logo" src="${esc(t.logo)}" alt="">` : ""}${esc(t.abbr)}</div></td>
         ${cells}
         <td class="team-total">${t.score}</td>
+        <td class="team-stat">${esc(ts.reb ?? "–")}</td>
+        <td class="team-stat">${esc(ts.ast ?? "–")}</td>
       </tr>`;
     }).join("");
     bodyHtml = `<table class="linescore">
-      <thead><tr><th>Team</th>${qHeaders.map(q => `<th>${q}</th>`).join("")}<th>T</th></tr></thead>
+      <thead><tr><th>Team</th>${qHeaders.map(q => `<th>${q}</th>`).join("")}<th>P</th><th>R</th><th>A</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
   }
@@ -709,7 +762,7 @@ function renderScoreboard(g, fallbackName, leagueKey) {
   return `<div class="scoreboard">
     <div class="sb-top">
       <div class="sb-badges">${lgBadge}${statusBadge}${timeBadge}</div>
-      <div class="sb-badges">${marginBadge}</div>
+      <div class="sb-badges">${marginBadge}${copyTeamBtn}</div>
     </div>
     ${bodyHtml}
     ${playHtml}
@@ -739,7 +792,7 @@ function render() {
     const g = gameCache.get(groupKey);
     const leagueKey = groupLegs[0].league || "nba";
     const isSoccer = LEAGUES[leagueKey]?.sport === "soccer";
-    html += `<div class="game-group">${renderScoreboard(g, groupLegs[0].gameName || "Game", leagueKey)}`;
+    html += `<div class="game-group">${renderScoreboard(g, groupLegs[0].gameName || "Game", leagueKey, groupKey)}`;
 
     for (const leg of groupLegs) {
       const statMap = getStatsMap(leagueKey);
@@ -878,9 +931,9 @@ async function refresh() {
           ? toSydDateTime(c.date)
           : (status.type?.shortDetail || "");
         const completed = Boolean(status.type?.completed);
-        const soccerTeamStats = LEAGUES[leagueKey]?.sport === "soccer"
+        const teamStatsMap = LEAGUES[leagueKey]?.sport === "soccer"
           ? extractSoccerTeamStats(d)
-          : new Map();
+          : extractBasketballTeamStats(d);
 
         const teams = (c?.competitors || []).map(t => ({
           id: String(t.team?.id || ""),
@@ -888,7 +941,7 @@ async function refresh() {
           logo: t.team?.logos?.[0]?.href || "",
           score: Number(t.score) || 0,
           linescores: (t.linescores || []).map(ls => ls.displayValue ?? ls.value ?? "–"),
-          teamStats: soccerTeamStats.get(String(t.team?.id || "")) || null
+          teamStats: teamStatsMap.get(String(t.team?.id || "")) || null
         }));
 
         let lastPlay = "";
@@ -994,6 +1047,44 @@ function buildSlipText() {
   return `📊 Live StatsHub Slip (${hitCount}/${legs.length} Hit)\n\n${lines.join("\n").trim()}`;
 }
 
+function buildTeamStatsText(targetGroupKey = null) {
+  const keys = targetGroupKey
+    ? [targetGroupKey]
+    : [...new Set(legs.map(l => `${l.league || "nba"}:${l.eventId}`))];
+
+  const blocks = [];
+  for (const key of keys) {
+    const g = gameCache.get(key);
+    if (!g?.teams?.length) continue;
+    const [leagueKey] = key.split(":");
+    const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
+    const icon = cfg.sport === "soccer" ? "⚽" : "🏀";
+    const matchup = g.teams.map(t => t.abbr).join(" vs ");
+    const lines = [`${icon} [${cfg.label}] ${matchup} (${g.shortDetail})`];
+
+    for (const t of g.teams) {
+      const ts = t.teamStats || {};
+      if (cfg.sport === "soccer") {
+        lines.push(`${t.abbr}: ${t.score} G | ${ts.shots ?? "–"} SH | ${ts.sot ?? "–"} SOT | ${ts.corners ?? "–"} COR | ${ts.yc ?? "0"} YC | ${ts.rc ?? "0"} RC`);
+      } else {
+        lines.push(`${t.abbr}: ${t.score} P | ${ts.reb ?? "–"} R | ${ts.ast ?? "–"} A`);
+      }
+    }
+    blocks.push(lines.join("\n"));
+  }
+  return blocks.join("\n\n");
+}
+
+async function copyToClipboard(text, okMsg) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    $("note").textContent = okMsg;
+  } catch {
+    prompt("Copy text:", text);
+  }
+}
+
 function startPolling() {
   if (timer) return;
   timer = setInterval(() => {
@@ -1054,6 +1145,11 @@ $("legForm").addEventListener("submit", e => {
 });
 
 $("board").addEventListener("click", e => {
+  const copyKey = e.target.closest("[data-copy-team]")?.dataset.copyTeam;
+  if (copyKey) {
+    copyToClipboard(buildTeamStatsText(copyKey), "Team stats copied — ready to paste.");
+    return;
+  }
   const id = e.target.closest("[data-del]")?.dataset.del;
   if (!id) return;
   legs = legs.filter(l => l.id !== id);
@@ -1075,27 +1171,21 @@ $("clearBtn").addEventListener("click", () => {
   $("note").textContent = "Slip cleared.";
 });
 
-$("copyTextBtn").addEventListener("click", async () => {
+$("copyTextBtn").addEventListener("click", () => {
   if (!legs.length) return;
-  const text = buildSlipText();
-  try {
-    await navigator.clipboard.writeText(text);
-    $("note").textContent = "Slip copied as text — ready to paste.";
-  } catch {
-    prompt("Copy your slip text:", text);
-  }
+  copyToClipboard(buildSlipText(), "Slip copied as text — ready to paste.");
 });
 
-$("shareBtn").addEventListener("click", async () => {
+$("copyTeamsBtn").addEventListener("click", () => {
+  if (!legs.length) return;
+  copyToClipboard(buildTeamStatsText(), "All team stats copied — ready to paste.");
+});
+
+$("shareBtn").addEventListener("click", () => {
   if (!legs.length) return;
   const payload = btoa(encodeURIComponent(JSON.stringify(legs)));
   const url = `${location.origin}${location.pathname}#slip=${payload}`;
-  try {
-    await navigator.clipboard.writeText(url);
-    $("note").textContent = "Shareable link copied to clipboard.";
-  } catch {
-    prompt("Copy this share link:", url);
-  }
+  copyToClipboard(url, "Shareable link copied to clipboard.");
 });
 
 document.addEventListener("visibilitychange", () => {
