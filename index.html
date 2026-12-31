@@ -313,6 +313,17 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
+// Converts ASCII letters & digits into Unicode Sans-Serif Bold for messaging apps
+function toBold(str) {
+  return [...String(str ?? "")].map(ch => {
+    const code = ch.codePointAt(0);
+    if (code >= 65 && code <= 90) return String.fromCodePoint(0x1D5D4 + (code - 65));
+    if (code >= 97 && code <= 122) return String.fromCodePoint(0x1D5EE + (code - 97));
+    if (code >= 48 && code <= 57) return String.fromCodePoint(0x1D7EC + (code - 48));
+    return ch;
+  }).join("");
+}
+
 const toSydYmd = d => new Intl.DateTimeFormat("en-CA", { timeZone: SYD_TZ }).format(new Date(d));
 
 const toSydTime = d => new Intl.DateTimeFormat("en-AU", {
@@ -455,7 +466,6 @@ function extractBasketballTeamStats(summary) {
     }
     byTeamId.set(id, s);
   }
-  // Fallback: sum from player boxscore if team totals aren't populated
   for (const team of summary.boxscore?.players || []) {
     const id = String(team.team?.id || "");
     if (!id) continue;
@@ -713,7 +723,7 @@ function renderScoreboard(g, fallbackName, leagueKey, groupKey) {
     }
   }
 
-  const copyTeamBtn = `<button class="copy-mini" type="button" data-copy-team="${esc(groupKey)}" title="Copy team stats">Copy Team</button>`;
+  const copyTeamBtn = `<button class="copy-mini" type="button" data-copy-team="${esc(groupKey)}" title="Copy full squad stats">Copy Squad</button>`;
 
   let bodyHtml = "";
   if (cfg.sport === "soccer") {
@@ -1010,7 +1020,7 @@ function buildSlipText() {
     const scoreStr = g?.teams?.length === 2
       ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score} (${g.shortDetail})`
       : (groupLegs[0].gameName || "Game");
-    lines.push(`[${lgLabel}] ${scoreStr}`);
+    lines.push(toBold(`${lgLabel} · ${scoreStr}`));
 
     for (const leg of groupLegs) {
       const statMap = getStatsMap(leagueKey);
@@ -1044,7 +1054,7 @@ function buildSlipText() {
     lines.push("");
   }
 
-  return `📊 Live StatsHub Slip (${hitCount}/${legs.length} Hit)\n\n${lines.join("\n").trim()}`;
+  return `📊 ${toBold(`Live StatsHub Slip (${hitCount}/${legs.length} Hit)`)}\n\n${lines.join("\n").trim()}`;
 }
 
 function buildTeamStatsText(targetGroupKey = null) {
@@ -1059,15 +1069,35 @@ function buildTeamStatsText(targetGroupKey = null) {
     const [leagueKey] = key.split(":");
     const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
     const icon = cfg.sport === "soccer" ? "⚽" : "🏀";
-    const matchup = g.teams.map(t => t.abbr).join(" vs ");
-    const lines = [`${icon} [${cfg.label}] ${matchup} (${g.shortDetail})`];
+    const scoreLine = g.teams.length === 2
+      ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score}`
+      : g.teams.map(t => t.abbr).join(" vs ");
 
-    for (const t of g.teams) {
-      const ts = t.teamStats || {};
-      if (cfg.sport === "soccer") {
-        lines.push(`${t.abbr}: ${t.score} G | ${ts.shots ?? "–"} SH | ${ts.sot ?? "–"} SOT | ${ts.corners ?? "–"} COR | ${ts.yc ?? "0"} YC | ${ts.rc ?? "0"} RC`);
-      } else {
-        lines.push(`${t.abbr}: ${t.score} P | ${ts.reb ?? "–"} R | ${ts.ast ?? "–"} A`);
+    const lines = [`${icon} ${toBold(`${cfg.label} · ${scoreLine} (${g.shortDetail})`)}`];
+
+    if (cfg.sport === "soccer") {
+      for (const t of g.teams) {
+        const ts = t.teamStats || {};
+        lines.push(`▸ ${toBold(t.abbr)}: ${t.score} G | ${ts.shots ?? "–"} SH | ${ts.sot ?? "–"} SOT | ${ts.corners ?? "–"} COR | ${ts.yc ?? "0"} YC | ${ts.rc ?? "0"} RC`);
+      }
+    } else {
+      const allPlayers = [...(g.players?.values() || [])];
+      for (const t of g.teams) {
+        const ts = t.teamStats || {};
+        lines.push("");
+        lines.push(`▸ ${toBold(`${t.abbr} (${t.score} P | ${ts.reb ?? "–"} R | ${ts.ast ?? "–"} A)`)}`);
+
+        const activeScorers = allPlayers
+          .filter(p => p._team === t.abbr && ((p.PTS || 0) > 0 || (p.REB || 0) > 0 || (p.AST || 0) > 0))
+          .sort((a, b) => (b.PTS || 0) - (a.PTS || 0) || ((b.REB || 0) + (b.AST || 0)) - ((a.REB || 0) + (a.AST || 0)));
+
+        if (!activeScorers.length) {
+          lines.push("• No player stats recorded yet");
+        } else {
+          for (const p of activeScorers) {
+            lines.push(`• ${p._name} — ${p.PTS || 0}P · ${p.REB || 0}R · ${p.AST || 0}A`);
+          }
+        }
       }
     }
     blocks.push(lines.join("\n"));
@@ -1147,7 +1177,7 @@ $("legForm").addEventListener("submit", e => {
 $("board").addEventListener("click", e => {
   const copyKey = e.target.closest("[data-copy-team]")?.dataset.copyTeam;
   if (copyKey) {
-    copyToClipboard(buildTeamStatsText(copyKey), "Team stats copied — ready to paste.");
+    copyToClipboard(buildTeamStatsText(copyKey), "Squad stats copied — ready to paste.");
     return;
   }
   const id = e.target.closest("[data-del]")?.dataset.del;
@@ -1178,7 +1208,7 @@ $("copyTextBtn").addEventListener("click", () => {
 
 $("copyTeamsBtn").addEventListener("click", () => {
   if (!legs.length) return;
-  copyToClipboard(buildTeamStatsText(), "All team stats copied — ready to paste.");
+  copyToClipboard(buildTeamStatsText(), "All squad stats copied — ready to paste.");
 });
 
 $("shareBtn").addEventListener("click", () => {
