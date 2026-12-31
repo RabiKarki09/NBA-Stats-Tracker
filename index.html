@@ -3,39 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>NBA Live SGP & Parlay Tracker</title>
+  <title>StatsHub Live — NBA SGP & Parlay Tracker</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f6f7f9;
-      --card: #ffffff;
-      --border: #d8dee6;
-      --text: #141923;
-      --muted: #647084;
-      --accent: #00a98f;
-      --accent-soft: #00a98f1a;
-      --danger: #d94646;
-      --warn: #d97706;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0f131a;
-        --card: #171d27;
-        --border: #2a3342;
-        --text: #eef2f7;
-        --muted: #8f9bb0;
-        --accent-soft: #00a98f26;
-      }
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: #233047;
+      --text: #f3f6fc;
+      --muted: #8b9bb4;
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --blue: #38bdf8;
     }
     * { box-sizing: border-box; }
     body {
-      font: 15px/1.4 system-ui, -apple-system, sans-serif;
+      font: 14px/1.45 Inter, system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      max-width: 38rem;
+      max-width: 44rem;
       margin: 0 auto;
-      padding: 1rem 0.9rem 3rem;
+      padding: 1rem 0.85rem 3.5rem;
+      font-variant-numeric: tabular-nums;
     }
+
+    /* Top Bar */
     header {
       display: flex;
       justify-content: space-between;
@@ -43,158 +39,355 @@
       gap: 0.75rem;
       margin-bottom: 0.9rem;
     }
-    h1 { font-size: 1.25rem; margin: 0; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
     .pill {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      padding: 0.25rem 0.65rem;
+      padding: 0.3rem 0.7rem;
       border-radius: 999px;
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
+      color: var(--text);
       white-space: nowrap;
     }
     .pill.all-hit {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
+      background: var(--green);
+      color: #052e20;
+      border-color: var(--green);
     }
+
+    /* Controls Panel */
     .panel {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 0.85rem;
-      margin-bottom: 0.9rem;
+      padding: 0.8rem;
+      margin-bottom: 0.8rem;
     }
     .row {
       display: flex;
       gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 0.55rem;
+      margin-bottom: 0.5rem;
     }
     .row:last-child { margin-bottom: 0; }
     input, select, button {
       font: inherit;
-      color: inherit;
+      color: var(--text);
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 0.5rem 0.65rem;
-      min-height: 2.4rem;
+      padding: 0.48rem 0.65rem;
+      min-height: 2.35rem;
     }
-    input[type="date"] { width: 9.5rem; }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--green);
+    }
+    input[type="date"] { width: 9.2rem; color-scheme: dark; }
     select.grow, input.grow { flex: 1 1 11rem; min-width: 0; }
-    input.num { width: 5.2rem; }
+    input.num { width: 5.1rem; }
     button {
       cursor: pointer;
       font-weight: 600;
-      background: var(--card);
+      background: var(--surface-2);
+      transition: opacity 0.15s ease, border-color 0.15s ease;
     }
+    button:hover { border-color: #3b4f73; }
     button.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
+      background: var(--green);
+      color: #052e20;
+      border-color: var(--green);
+      font-weight: 700;
     }
     button.ghost {
       background: transparent;
       border-color: transparent;
       color: var(--muted);
-      padding: 0.25rem 0.45rem;
+      padding: 0.2rem 0.4rem;
       min-height: auto;
     }
-    button.ghost:hover { color: var(--danger); }
+    button.ghost:hover { color: var(--red); }
+
     .toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 0.8rem;
-      font-size: 0.82rem;
+      margin-bottom: 0.85rem;
+      font-size: 0.8rem;
       color: var(--muted);
     }
     .toolbar-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-    .toolbar-actions button { padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.82rem; }
+    .toolbar-actions button { padding: 0.32rem 0.65rem; min-height: auto; font-size: 0.78rem; }
 
-    .game-group { margin-bottom: 1rem; }
-    .game-head {
+    /* Game Group & Scoreboard */
+    .game-group { margin-bottom: 1.2rem; }
+    .scoreboard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.75rem 0.85rem;
+      margin-bottom: 0.6rem;
+    }
+    .sb-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.45rem 0.7rem;
-      background: var(--card);
+      flex-wrap: wrap;
+      margin-bottom: 0.55rem;
+    }
+    .sb-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--muted);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-bottom: 0.5rem;
-      font-size: 0.88rem;
+    }
+    .badge.live { background: var(--green-soft); color: var(--green); border-color: rgba(16,185,129,0.35); }
+    .badge.warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .badge.danger { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.35); }
+    .badge.info { color: var(--blue); border-color: rgba(56,189,248,0.3); }
+
+    .pulse {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 1.4s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    .linescore {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .linescore th, .linescore td {
+      padding: 0.24rem 0.35rem;
+      text-align: center;
+    }
+    .linescore th {
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    .linescore th:first-child, .linescore td:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+    .team-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
       font-weight: 700;
     }
-    .game-clock { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    .team-logo {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+    }
+    .team-total {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .last-play {
+      margin-top: 0.5rem;
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .last-play strong { color: var(--text); }
 
+    /* Player Leg Card (StatsHub inspired) */
     .leg {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.75rem 0.85rem;
+      border-radius: 14px;
+      padding: 0.8rem 0.85rem;
       margin-bottom: 0.55rem;
-      transition: border-color 0.2s ease, background-color 0.3s ease;
+      transition: border-color 0.2s ease, background-color 0.25s ease;
     }
     .leg.hit {
-      border: 2px solid var(--accent);
-      background: var(--accent-soft);
+      border-color: var(--green);
+      background: linear-gradient(180deg, rgba(16,185,129,0.12), rgba(17,24,39,0.96));
     }
     .leg.bump { animation: bump 0.9s ease; }
     @keyframes bump {
-      0% { box-shadow: 0 0 0 0 rgba(0, 169, 143, 0.55); }
-      100% { box-shadow: 0 0 0 10px rgba(0, 169, 143, 0); }
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
     }
-    .leg-top {
+
+    .leg-head {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 0.5rem;
+      gap: 0.6rem;
     }
-    .leg-title { font-weight: 700; }
-    .leg-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.1rem; }
-    .leg-mid {
+    .player-id {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .player-name {
+      font-weight: 800;
+      font-size: 0.96rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .player-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .leg-progress-row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      margin: 0.45rem 0 0.35rem;
       gap: 0.5rem;
+      margin: 0.6rem 0 0.35rem;
     }
-    .stat-big { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
-    .meta { font-size: 0.78rem; color: var(--muted); }
-    .badge-hit { color: var(--accent); font-weight: 700; }
-    .badge-dnp { color: var(--danger); font-weight: 700; }
-    .badge-foul { color: var(--warn); font-weight: 700; }
+    .stat-big {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .stat-big small {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .pace-info {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: right;
+    }
+    .pace-good { color: var(--green); font-weight: 700; }
+    .pace-warn { color: var(--amber); font-weight: 700; }
 
     .bar {
       width: 100%;
-      height: 8px;
-      background: var(--border);
+      height: 7px;
+      background: var(--surface-2);
       border-radius: 999px;
       overflow: hidden;
+      margin-bottom: 0.65rem;
     }
     .bar > i {
       display: block;
       height: 100%;
-      background: var(--accent);
+      background: var(--green);
       border-radius: 999px;
       transition: width 0.35s ease;
     }
+    .bar.behind > i { background: var(--blue); }
+
+    /* Mini Box Score Strip */
+    .box-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(3.1rem, 1fr));
+      gap: 0.35rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+    }
+    .stat-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.28rem 0.25rem;
+      text-align: center;
+    }
+    .stat-chip.hi {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .stat-chip.foul-warn {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: var(--amber-soft);
+    }
+    .stat-chip b {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .stat-chip span {
+      display: block;
+      font-size: 0.64rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
     .empty {
       text-align: center;
       color: var(--muted);
-      padding: 2rem 1rem;
+      padding: 2.2rem 1rem;
       border: 1px dashed var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
+      background: var(--surface);
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>NBA Live Tracker</h1>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>NBA Live StatsHub</h1>
+    </div>
     <span id="summaryPill" class="pill">0 / 0 Hit</span>
   </header>
 
@@ -228,7 +421,7 @@
 <script>
 const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/";
 const STORAGE_KEY = "nba_live_tracker_v2";
-const POLL_MS = 20000;
+const POLL_MS = 15000;
 
 const STATS = {
   PTS:  { keys: ["PTS"], label: "PTS" },
@@ -246,7 +439,7 @@ const STATS = {
 };
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
 const parseStat = raw => {
@@ -256,6 +449,37 @@ const parseStat = raw => {
   return Number(s) || 0;
 };
 
+function parseClockSeconds(displayClock) {
+  if (!displayClock) return 0;
+  const s = String(displayClock).trim();
+  if (s.includes(":")) {
+    const [m, sec] = s.split(":").map(Number);
+    return (m || 0) * 60 + (sec || 0);
+  }
+  return Number(s) || 0;
+}
+
+function formatTotalRemaining(period, displayClock, state) {
+  if (state === "post") return { text: "0:00 left", elapsedMin: 48 };
+  if (state === "pre") return { text: "48:00 left", elapsedMin: 0 };
+  const qSec = parseClockSeconds(displayClock);
+  let totalSec = qSec;
+  let elapsedMin = 0;
+  if (period >= 1 && period <= 4) {
+    totalSec = (4 - period) * 720 + qSec;
+    elapsedMin = 48 - totalSec / 60;
+  } else if (period > 4) {
+    totalSec = qSec;
+    elapsedMin = 48 + (period - 4) * 5 - qSec / 60;
+  }
+  const mins = Math.floor(totalSec / 60);
+  const secs = Math.floor(totalSec % 60);
+  return {
+    text: `${mins}:${String(secs).padStart(2, "0")} left`,
+    elapsedMin: Math.max(0, elapsedMin)
+  };
+}
+
 let legs = [];
 let slateGames = [];
 let gameCache = new Map();
@@ -263,11 +487,9 @@ let prevValues = new Map();
 let timer = null;
 let busy = false;
 
-// Populate stat dropdown
 $("statSelect").innerHTML = Object.entries(STATS)
   .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
 
-// Default date to US Eastern (NBA schedule timezone)
 const defaultNbaDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 $("slateDate").value = defaultNbaDate();
 
@@ -306,9 +528,23 @@ function extractPlayers(summary) {
       for (const a of group.athletes || []) {
         const name = a.athlete?.displayName;
         if (!name) continue;
-        const stats = { _name: name, _team: abbr, _dnp: Boolean(a.didNotPlay) };
+        const stats = {
+          _name: name,
+          _team: abbr,
+          _jersey: a.athlete?.jersey || "",
+          _pos: a.athlete?.position?.abbreviation || "",
+          _headshot: a.athlete?.headshot?.href || "",
+          _active: Boolean(a.active),
+          _starter: Boolean(a.starter),
+          _dnp: Boolean(a.didNotPlay),
+          _ejected: Boolean(a.ejected),
+          _reason: a.reason || "",
+          _raw: {}
+        };
         keys.forEach((k, i) => {
-          const val = parseStat(a.stats?.[i]);
+          const rawVal = a.stats?.[i] ?? "--";
+          stats._raw[k] = rawVal;
+          const val = parseStat(rawVal);
           stats[k] = val;
           if (k === "3PT") stats["3PM"] = val;
           if (k === "FG") stats["FGM"] = val;
@@ -358,6 +594,63 @@ async function loadRosterForSelectedGame() {
   }
 }
 
+function renderScoreboard(g, fallbackName) {
+  if (!g) {
+    return `<div class="scoreboard"><strong>${esc(fallbackName)}</strong> <span class="badge">Loading…</span></div>`;
+  }
+  const maxPeriods = Math.max(4, ...g.teams.map(t => t.linescores.length));
+  const qHeaders = Array.from({ length: maxPeriods }, (_, i) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
+
+  const isLive = g.state === "in";
+  const isFinal = g.state === "post";
+  const statusBadge = isLive
+    ? `<span class="badge live"><span class="pulse"></span>${esc(g.shortDetail)}</span>`
+    : `<span class="badge">${esc(g.shortDetail)}</span>`;
+
+  const timeBadge = isLive
+    ? `<span class="badge info">⏱ ${esc(g.remaining.text)}</span>`
+    : "";
+
+  let marginBadge = "";
+  if (g.teams.length === 2 && g.state !== "pre") {
+    const [t1, t2] = g.teams;
+    const diff = Math.abs(t1.score - t2.score);
+    const leader = t1.score > t2.score ? t1.abbr : (t2.score > t1.score ? t2.abbr : "TIED");
+    if (diff === 0) {
+      marginBadge = `<span class="badge">TIED</span>`;
+    } else if (isLive && g.period >= 4 && diff >= 18) {
+      marginBadge = `<span class="badge danger">⚠ ${leader} +${diff} (Blowout)</span>`;
+    } else {
+      marginBadge = `<span class="badge">${leader} +${diff}</span>`;
+    }
+  }
+
+  const rows = g.teams.map(t => {
+    const cells = qHeaders.map((_, i) => `<td>${esc(t.linescores[i] ?? "–")}</td>`).join("");
+    return `<tr>
+      <td><div class="team-cell">${t.logo ? `<img class="team-logo" src="${esc(t.logo)}" alt="">` : ""}${esc(t.abbr)}</div></td>
+      ${cells}
+      <td class="team-total">${t.score}</td>
+    </tr>`;
+  }).join("");
+
+  const playHtml = g.lastPlay
+    ? `<div class="last-play"><strong>Last:</strong> ${esc(g.lastPlay)}</div>`
+    : "";
+
+  return `<div class="scoreboard">
+    <div class="sb-top">
+      <div class="sb-badges">${statusBadge}${timeBadge}</div>
+      <div class="sb-badges">${marginBadge}</div>
+    </div>
+    <table class="linescore">
+      <thead><tr><th>Team</th>${qHeaders.map(q => `<th>${q}</th>`).join("")}<th>T</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${playHtml}
+  </div>`;
+}
+
 function render() {
   const board = $("board");
   if (!legs.length) {
@@ -367,7 +660,6 @@ function render() {
     return;
   }
 
-  // Group legs by eventId
   const groups = new Map();
   for (const leg of legs) {
     if (!groups.has(leg.eventId)) groups.set(leg.eventId, []);
@@ -379,14 +671,7 @@ function render() {
 
   for (const [eventId, groupLegs] of groups.entries()) {
     const g = gameCache.get(eventId);
-    const headerLeft = g ? g.scoreLine : (groupLegs[0].gameName || "Game " + eventId);
-    const headerRight = g ? g.clock : "Loading…";
-
-    html += `<div class="game-group">
-      <div class="game-head">
-        <span>${esc(headerLeft)}</span>
-        <span class="game-clock">${esc(headerRight)}</span>
-      </div>`;
+    html += `<div class="game-group">${renderScoreboard(g, groupLegs[0].gameName || "Game " + eventId)}`;
 
     for (const leg of groupLegs) {
       const statDef = STATS[leg.stat] || STATS.PTS;
@@ -400,28 +685,79 @@ function render() {
       if (val !== null) prevValues.set(leg.id, val);
 
       const pct = val !== null ? Math.min(100, (val / leg.target) * 100) : 0;
-      const minText = p ? `${p.MIN ?? 0}m` : "";
-      const foulWarn = p && p.PF >= 4 ? `<span class="badge-foul">${p.PF} PF</span>` : (p ? `${p.PF ?? 0} PF` : "");
 
-      let statusHtml = "";
-      if (hit) statusHtml = `<span class="badge-hit">✅ Hit</span>`;
-      else if (p?._dnp) statusHtml = `<span class="badge-dnp">DNP</span>`;
-      else if (!p) statusHtml = `<span>No stats yet</span>`;
-      else statusHtml = `<span>Need ${(leg.target - val).toFixed(leg.target % 1 ? 1 : 0)} more</span>`;
+      // Court status badge
+      let courtBadge = "";
+      if (p?._ejected) courtBadge = `<span class="badge danger">Ejected</span>`;
+      else if (p?._dnp) courtBadge = `<span class="badge danger">DNP</span>`;
+      else if (g?.state === "in" && p) {
+        courtBadge = p._active
+          ? `<span class="badge live"><span class="pulse"></span>On Court</span>`
+          : `<span class="badge">Bench</span>`;
+      } else if (g?.state === "post") {
+        courtBadge = `<span class="badge">Final</span>`;
+      }
+
+      // Pace / remaining text
+      let paceHtml = "";
+      if (hit) {
+        paceHtml = `<span class="pace-good">✅ HIT</span>`;
+      } else if (p?._dnp) {
+        paceHtml = `<span style="color:var(--red)">${esc(p._reason || "Did Not Play")}</span>`;
+      } else if (val === null) {
+        paceHtml = `No stats yet`;
+      } else {
+        const need = (leg.target - val).toFixed(leg.target % 1 ? 1 : 0);
+        let paceStr = "";
+        if (g?.state === "in" && g.remaining.elapsedMin >= 3) {
+          const proj = (val / g.remaining.elapsedMin) * 48;
+          const cls = proj >= leg.target ? "pace-good" : "pace-warn";
+          paceStr = ` · <span class="${cls}">Pace ${proj.toFixed(1)}</span>`;
+        }
+        paceHtml = `Need <strong>${need}</strong> more${paceStr}`;
+      }
+
+      // Mini box-score strip
+      const keysSet = new Set(statDef.keys);
+      const boxHtml = p ? `<div class="box-strip">
+        <div class="stat-chip ${keysSet.has("PTS") ? "hi" : ""}"><b>${p.PTS ?? 0}</b><span>PTS</span></div>
+        <div class="stat-chip ${keysSet.has("REB") ? "hi" : ""}"><b>${p.REB ?? 0}</b><span>REB</span></div>
+        <div class="stat-chip ${keysSet.has("AST") ? "hi" : ""}"><b>${p.AST ?? 0}</b><span>AST</span></div>
+        <div class="stat-chip ${keysSet.has("3PM") ? "hi" : ""}"><b>${esc(p._raw["3PT"] ?? "0-0")}</b><span>3PT</span></div>
+        <div class="stat-chip ${keysSet.has("FGM") ? "hi" : ""}"><b>${esc(p._raw["FG"] ?? "0-0")}</b><span>FG</span></div>
+        <div class="stat-chip"><b>${p.MIN ?? 0}</b><span>MIN</span></div>
+        <div class="stat-chip ${(p.PF >= 4) ? "foul-warn" : ""}"><b>${p.PF ?? 0}</b><span>PF</span></div>
+        <div class="stat-chip"><b>${esc(p._raw["+/-"] ?? "0")}</b><span>+/-</span></div>
+      </div>` : "";
+
+      const avatar = p?._headshot
+        ? `<img class="avatar" src="${esc(p._headshot)}" alt="">`
+        : `<div class="avatar"></div>`;
+
+      const metaBits = [
+        p?._team,
+        p?._jersey ? `#${p._jersey}` : "",
+        p?._pos,
+        p?._starter ? "Starter" : ""
+      ].filter(Boolean).join(" · ");
 
       html += `<section class="leg ${hit ? "hit" : ""} ${bumped ? "bump" : ""}">
-        <div class="leg-top">
-          <div>
-            <div class="leg-title">${esc(p?._name || leg.player)} ${p?._team ? `(${esc(p._team)})` : ""}</div>
-            <div class="leg-sub">${leg.target}+ ${esc(statDef.label)}</div>
+        <div class="leg-head">
+          <div class="player-id">
+            ${avatar}
+            <div>
+              <div class="player-name">${esc(p?._name || leg.player)} ${courtBadge}</div>
+              <div class="player-meta">${esc(metaBits || leg.gameName)} · <strong>${leg.target}+ ${esc(statDef.label)}</strong></div>
+            </div>
           </div>
           <button class="ghost" type="button" data-del="${leg.id}" aria-label="Remove leg">✕</button>
         </div>
-        <div class="leg-mid">
-          <span class="stat-big">${val !== null ? val : "–"} / ${leg.target}</span>
-          <span class="meta">${statusHtml}${minText ? ` · ${minText} · ${foulWarn}` : ""}</span>
+        <div class="leg-progress-row">
+          <span class="stat-big">${val !== null ? val : "–"} <small>/ ${leg.target} ${esc(statDef.label)}</small></span>
+          <span class="pace-info">${paceHtml}</span>
         </div>
-        <div class="bar"><i style="width:${pct}%"></i></div>
+        <div class="bar ${hit ? "" : "behind"}"><i style="width:${pct}%"></i></div>
+        ${boxHtml}
       </section>`;
     }
     html += `</div>`;
@@ -446,12 +782,37 @@ async function refresh() {
       eventIds.map(async id => {
         const d = await getJson("summary?event=" + id);
         const c = d.header?.competitions?.[0];
-        const scoreLine = (c?.competitors || [])
-          .map(t => `${t.team.abbreviation} ${t.score ?? 0}`)
-          .join(" – ");
-        const clock = c?.status?.type?.shortDetail || "";
-        const completed = Boolean(c?.status?.type?.completed);
-        return [id, { scoreLine, clock, completed, players: extractPlayers(d) }];
+        const status = c?.status || {};
+        const state = status.type?.state || "pre";
+        const period = Number(status.period) || 0;
+        const displayClock = status.displayClock || "";
+        const shortDetail = status.type?.shortDetail || "";
+        const completed = Boolean(status.type?.completed);
+
+        const teams = (c?.competitors || []).map(t => ({
+          abbr: t.team?.abbreviation || "",
+          logo: t.team?.logos?.[0]?.href || "",
+          score: Number(t.score) || 0,
+          linescores: (t.linescores || []).map(ls => ls.displayValue ?? ls.value ?? "–")
+        }));
+
+        const plays = d.plays || [];
+        const lastPlayObj = plays[plays.length - 1];
+        const lastPlay = lastPlayObj?.text
+          ? `${lastPlayObj.clock?.displayValue ? `(${lastPlayObj.clock.displayValue}) ` : ""}${lastPlayObj.text}`
+          : "";
+
+        return [id, {
+          state,
+          period,
+          displayClock,
+          shortDetail,
+          completed,
+          remaining: formatTotalRemaining(period, displayClock, state),
+          teams,
+          lastPlay,
+          players: extractPlayers(d)
+        }];
       })
     );
 
@@ -461,10 +822,10 @@ async function refresh() {
     const allFinal = results.every(([, info]) => info.completed);
     const time = new Date().toLocaleTimeString();
     if (allFinal) {
-      $("note").textContent = `Updated ${time}. All tracked games are final.`;
+      $("note").textContent = `Updated ${time} · All tracked games are final.`;
       stopPolling();
     } else {
-      $("note").textContent = `Updated ${time}. Auto-refreshes every 20s.`;
+      $("note").textContent = `Updated ${time} · Live refresh every 15s.`;
       startPolling();
     }
   } catch (e) {
@@ -485,7 +846,6 @@ function stopPolling() {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-// Event listeners
 $("slateDate").addEventListener("change", e => loadSlate(e.target.value));
 $("gameSelect").addEventListener("change", loadRosterForSelectedGame);
 
@@ -552,7 +912,6 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && legs.length) refresh();
 });
 
-// Boot
 loadState();
 loadSlate($("slateDate").value);
 render();
