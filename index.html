@@ -282,29 +282,29 @@ const STORAGE_KEY = "nba_live_tracker_v2";
 const POLL_MS = 15000;
 
 const BASKETBALL_STATS = {
-  PTS:  { keys: ["PTS"], label: "PTS" },
-  REB:  { keys: ["REB"], label: "REB" },
-  AST:  { keys: ["AST"], label: "AST" },
-  "3PM":{ keys: ["3PM"], label: "3PM" },
-  PRA:  { keys: ["PTS","REB","AST"], label: "PRA" },
-  PR:   { keys: ["PTS","REB"], label: "P+R" },
-  PA:   { keys: ["PTS","AST"], label: "P+A" },
-  RA:   { keys: ["REB","AST"], label: "R+A" },
-  STL:  { keys: ["STL"], label: "STL" },
-  BLK:  { keys: ["BLK"], label: "BLK" },
-  SB:   { keys: ["STL","BLK"], label: "STL+BLK" },
-  FGM:  { keys: ["FGM"], label: "FGM" }
+  PTS:  { keys: ["PTS"], label: "PTS", short: "P" },
+  REB:  { keys: ["REB"], label: "REB", short: "R" },
+  AST:  { keys: ["AST"], label: "AST", short: "A" },
+  "3PM":{ keys: ["3PM"], label: "3PM", short: "3PM" },
+  PRA:  { keys: ["PTS","REB","AST"], label: "PRA", short: "PRA" },
+  PR:   { keys: ["PTS","REB"], label: "P+R", short: "PR" },
+  PA:   { keys: ["PTS","AST"], label: "P+A", short: "PA" },
+  RA:   { keys: ["REB","AST"], label: "R+A", short: "RA" },
+  STL:  { keys: ["STL"], label: "STL", short: "STL" },
+  BLK:  { keys: ["BLK"], label: "BLK", short: "BLK" },
+  SB:   { keys: ["STL","BLK"], label: "STL+BLK", short: "SB" },
+  FGM:  { keys: ["FGM"], label: "FGM", short: "FGM" }
 };
 
 const SOCCER_STATS = {
-  G:  { keys: ["G"], label: "Goals" },
-  A:  { keys: ["A"], label: "Assists" },
-  GA: { keys: ["G","A"], label: "G+A" },
-  SH: { keys: ["SH"], label: "Shots" },
-  ST: { keys: ["ST"], label: "SOT" },
-  FC: { keys: ["FC"], label: "Fouls" },
-  YC: { keys: ["YC"], label: "Yellow Card" },
-  SV: { keys: ["SV"], label: "Saves" }
+  G:  { keys: ["G"], label: "Goals", short: "G" },
+  A:  { keys: ["A"], label: "Assists", short: "A" },
+  GA: { keys: ["G","A"], label: "G+A", short: "GA" },
+  SH: { keys: ["SH"], label: "Shots", short: "SH" },
+  ST: { keys: ["ST"], label: "SOT", short: "SOT" },
+  FC: { keys: ["FC"], label: "Fouls", short: "FC" },
+  YC: { keys: ["YC"], label: "Yellow Card", short: "YC" },
+  SV: { keys: ["SV"], label: "Saves", short: "SV" }
 };
 
 const getStatsMap = leagueKey => (LEAGUES[leagueKey]?.sport === "soccer" ? SOCCER_STATS : BASKETBALL_STATS);
@@ -313,7 +313,6 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
-// Converts ASCII letters & digits into Unicode Sans-Serif Bold for messaging apps
 function toBold(str) {
   return [...String(str ?? "")].map(ch => {
     const code = ch.codePointAt(0);
@@ -1015,12 +1014,13 @@ function buildSlipText() {
   for (const [groupKey, groupLegs] of groups.entries()) {
     const g = gameCache.get(groupKey);
     const leagueKey = groupLegs[0].league || "nba";
-    const isSoccer = LEAGUES[leagueKey]?.sport === "soccer";
-    const lgLabel = (LEAGUES[leagueKey] || LEAGUES.nba).label;
+    const cfg = LEAGUES[leagueKey] || LEAGUES.nba;
+    const sportIcon = cfg.sport === "soccer" ? "⚽" : "🏀";
+    const clockInfo = g?.shortDetail || "";
     const scoreStr = g?.teams?.length === 2
-      ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score} (${g.shortDetail})`
+      ? `${g.teams[0].abbr} ${g.teams[0].score} - ${g.teams[1].abbr} ${g.teams[1].score}${clockInfo ? ` (${clockInfo})` : ""}`
       : (groupLegs[0].gameName || "Game");
-    lines.push(toBold(`${lgLabel} · ${scoreStr}`));
+    lines.push(`${sportIcon} ${toBold(`${cfg.label} · ${scoreStr}`)}`);
 
     for (const leg of groupLegs) {
       const statMap = getStatsMap(leagueKey);
@@ -1029,32 +1029,25 @@ function buildSlipText() {
       const val = p ? statDef.keys.reduce((s, k) => s + (p[k] || 0), 0) : null;
       const hit = val !== null && val >= leg.target;
       if (hit) hitCount++;
-      const icon = hit ? "✅" : (p?._dnp ? "❌" : "⏳");
-      const prog = val !== null ? ` (${val}/${leg.target})` : "";
 
-      let statusTag = "";
-      if (p?._ejected) {
-        statusTag = isSoccer ? " · Red Card" : " · Ejected";
-      } else if (p?._dnp) {
-        statusTag = " · DNP";
+      const prog = val !== null ? ` (${val}/${leg.target})` : "";
+      const statShort = statDef.short || statDef.label;
+
+      let dot = "🟡";
+      if (p?._dnp || p?._ejected) {
+        dot = "🔴";
       } else if (g?.state === "in") {
-        if (!p) {
-          statusTag = " · Bench";
-        } else if (isSoccer) {
-          statusTag = p._active ? " · On Pitch" : (p._subbedOut ? " · Subbed Off" : " · Bench");
-        } else {
-          statusTag = p._active ? " · On Court" : " · Bench";
-        }
-      } else if (g?.state === "pre" && p) {
-        statusTag = p._starter ? " · Starter" : " · Bench";
+        dot = p?._active ? "🟢" : "🟡";
+      } else if (g?.state === "pre" && p?._starter) {
+        dot = "🟢";
       }
 
-      lines.push(`${icon} ${p?._name || leg.player} — ${leg.target}+ ${statDef.label}${prog}${statusTag}`);
+      lines.push(`${dot} ${p?._name || leg.player} · ${leg.target}+ ${statShort}${prog}`);
     }
     lines.push("");
   }
 
-  return `📊 ${toBold(`Live StatsHub Slip (${hitCount}/${legs.length} Hit)`)}\n\n${lines.join("\n").trim()}`;
+  return `📊 ${toBold(`Slip (${hitCount}/${legs.length} Hit)`)}\n🟢: On Court\n🟡: Off Court\n\n${lines.join("\n").trim()}`;
 }
 
 function buildTeamStatsText(targetGroupKey = null) {
