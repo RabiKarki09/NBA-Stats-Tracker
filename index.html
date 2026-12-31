@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NBA Live SGP & Parlay Tracker</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #d8dee6;
+      --text: #141923;
+      --muted: #647084;
+      --accent: #00a98f;
+      --accent-soft: #00a98f1a;
+      --danger: #d94646;
+      --warn: #d97706;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f131a;
+        --card: #171d27;
+        --border: #2a3342;
+        --text: #eef2f7;
+        --muted: #8f9bb0;
+        --accent-soft: #00a98f26;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font: 15px/1.4 system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 38rem;
+      margin: 0 auto;
+      padding: 1rem 0.9rem 3rem;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .pill {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .pill.all-hit {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.85rem;
+      margin-bottom: 0.9rem;
+    }
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.55rem;
+    }
+    .row:last-child { margin-bottom: 0; }
+    input, select, button {
+      font: inherit;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.5rem 0.65rem;
+      min-height: 2.4rem;
+    }
+    input[type="date"] { width: 9.5rem; }
+    select.grow, input.grow { flex: 1 1 11rem; min-width: 0; }
+    input.num { width: 5.2rem; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--card);
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      padding: 0.25rem 0.45rem;
+      min-height: auto;
+    }
+    button.ghost:hover { color: var(--danger); }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.8rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .toolbar-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .toolbar-actions button { padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.82rem; }
+
+    .game-group { margin-bottom: 1rem; }
+    .game-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.7rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 0.5rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .game-clock { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+
+    .leg {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.75rem 0.85rem;
+      margin-bottom: 0.55rem;
+      transition: border-color 0.2s ease, background-color 0.3s ease;
+    }
+    .leg.hit {
+      border: 2px solid var(--accent);
+      background: var(--accent-soft);
+    }
+    .leg.bump { animation: bump 0.9s ease; }
+    @keyframes bump {
+      0% { box-shadow: 0 0 0 0 rgba(0, 169, 143, 0.55); }
+      100% { box-shadow: 0 0 0 10px rgba(0, 169, 143, 0); }
+    }
+    .leg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+    .leg-title { font-weight: 700; }
+    .leg-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.1rem; }
+    .leg-mid {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 0.45rem 0 0.35rem;
+      gap: 0.5rem;
+    }
+    .stat-big { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .meta { font-size: 0.78rem; color: var(--muted); }
+    .badge-hit { color: var(--accent); font-weight: 700; }
+    .badge-dnp { color: var(--danger); font-weight: 700; }
+    .badge-foul { color: var(--warn); font-weight: 700; }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 2rem 1rem;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NBA Live Tracker</h1>
+    <span id="summaryPill" class="pill">0 / 0 Hit</span>
+  </header>
+
+  <section class="panel" aria-label="Add leg">
+    <div class="row">
+      <input id="slateDate" type="date" aria-label="NBA slate date">
+      <select id="gameSelect" class="grow" aria-label="Select game">
+        <option value="">Loading games…</option>
+      </select>
+    </div>
+    <form id="legForm" class="row">
+      <input id="playerInput" class="grow" list="playerList" placeholder="Player name" required autocomplete="off">
+      <datalist id="playerList"></datalist>
+      <select id="statSelect" aria-label="Stat category"></select>
+      <input id="targetInput" class="num" type="number" step="0.5" min="0.5" placeholder="Line" required>
+      <button type="submit" class="primary">+ Add</button>
+    </form>
+  </section>
+
+  <div class="toolbar">
+    <span id="note" aria-live="polite">Ready.</span>
+    <div class="toolbar-actions">
+      <button id="refreshBtn" type="button">Refresh</button>
+      <button id="shareBtn" type="button">Share Link</button>
+      <button id="clearBtn" type="button">Clear Slip</button>
+    </div>
+  </div>
+
+  <main id="board"></main>
+
+<script>
+const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/";
+const STORAGE_KEY = "nba_live_tracker_v2";
+const POLL_MS = 20000;
+
+const STATS = {
+  PTS:  { keys: ["PTS"], label: "PTS" },
+  REB:  { keys: ["REB"], label: "REB" },
+  AST:  { keys: ["AST"], label: "AST" },
+  "3PM":{ keys: ["3PM"], label: "3PM" },
+  PRA:  { keys: ["PTS","REB","AST"], label: "PRA" },
+  PR:   { keys: ["PTS","REB"], label: "P+R" },
+  PA:   { keys: ["PTS","AST"], label: "P+A" },
+  RA:   { keys: ["REB","AST"], label: "R+A" },
+  STL:  { keys: ["STL"], label: "STL" },
+  BLK:  { keys: ["BLK"], label: "BLK" },
+  SB:   { keys: ["STL","BLK"], label: "STL+BLK" },
+  FGM:  { keys: ["FGM"], label: "FGM" }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+
+const parseStat = raw => {
+  if (raw == null || raw === "--" || raw === "") return 0;
+  const s = String(raw).trim();
+  if (/^\d+-\d+$/.test(s)) return Number(s.split("-")[0]) || 0;
+  return Number(s) || 0;
+};
+
+let legs = [];
+let slateGames = [];
+let gameCache = new Map();
+let prevValues = new Map();
+let timer = null;
+let busy = false;
+
+// Populate stat dropdown
+$("statSelect").innerHTML = Object.entries(STATS)
+  .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+
+// Default date to US Eastern (NBA schedule timezone)
+const defaultNbaDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+$("slateDate").value = defaultNbaDate();
+
+async function getJson(path) {
+  const r = await fetch(API + path, { cache: "no-store" });
+  if (!r.ok) throw Error("HTTP " + r.status);
+  return r.json();
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ legs }));
+}
+
+function loadState() {
+  try {
+    if (location.hash.startsWith("#slip=")) {
+      const decoded = JSON.parse(decodeURIComponent(atob(location.hash.slice(6))));
+      if (Array.isArray(decoded)) {
+        legs = decoded;
+        saveState();
+        history.replaceState(null, "", location.pathname + location.search);
+        return;
+      }
+    }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    if (Array.isArray(saved.legs)) legs = saved.legs;
+  } catch { legs = []; }
+}
+
+function extractPlayers(summary) {
+  const map = new Map();
+  for (const team of summary.boxscore?.players || []) {
+    const abbr = team.team?.abbreviation || "";
+    for (const group of team.statistics || []) {
+      const keys = group.names || group.labels || [];
+      for (const a of group.athletes || []) {
+        const name = a.athlete?.displayName;
+        if (!name) continue;
+        const stats = { _name: name, _team: abbr, _dnp: Boolean(a.didNotPlay) };
+        keys.forEach((k, i) => {
+          const val = parseStat(a.stats?.[i]);
+          stats[k] = val;
+          if (k === "3PT") stats["3PM"] = val;
+          if (k === "FG") stats["FGM"] = val;
+          if (k === "FT") stats["FTM"] = val;
+        });
+        map.set(norm(name), stats);
+      }
+    }
+  }
+  return map;
+}
+
+async function loadSlate(dateStr) {
+  const ymd = dateStr.replaceAll("-", "");
+  $("gameSelect").innerHTML = `<option value="">Loading games…</option>`;
+  try {
+    const data = await getJson(`scoreboard?dates=${ymd}`);
+    slateGames = (data.events || []).map(e => {
+      const c = e.competitions?.[0];
+      const status = c?.status?.type?.shortDetail || "";
+      return { id: e.id, name: e.shortName || e.name, status };
+    });
+    if (!slateGames.length) {
+      $("gameSelect").innerHTML = `<option value="">No NBA games on this date</option>`;
+      return;
+    }
+    $("gameSelect").innerHTML = slateGames
+      .map(g => `<option value="${g.id}">${esc(g.name)} (${esc(g.status)})</option>`)
+      .join("");
+    await loadRosterForSelectedGame();
+  } catch (e) {
+    $("gameSelect").innerHTML = `<option value="">Failed to load slate</option>`;
+    $("note").textContent = "Slate error: " + e.message;
+  }
+}
+
+async function loadRosterForSelectedGame() {
+  const eventId = $("gameSelect").value;
+  if (!eventId) return;
+  try {
+    const summary = await getJson("summary?event=" + eventId);
+    const players = extractPlayers(summary);
+    const names = [...players.values()].map(p => p._name).sort((a, b) => a.localeCompare(b));
+    $("playerList").innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join("");
+  } catch {
+    $("playerList").innerHTML = "";
+  }
+}
+
+function render() {
+  const board = $("board");
+  if (!legs.length) {
+    board.innerHTML = `<div class="empty">Pick a game above and add legs to start tracking an SGP or multi-game parlay.</div>`;
+    $("summaryPill").textContent = "0 / 0 Hit";
+    $("summaryPill").classList.remove("all-hit");
+    return;
+  }
+
+  // Group legs by eventId
+  const groups = new Map();
+  for (const leg of legs) {
+    if (!groups.has(leg.eventId)) groups.set(leg.eventId, []);
+    groups.get(leg.eventId).push(leg);
+  }
+
+  let hitCount = 0;
+  let html = "";
+
+  for (const [eventId, groupLegs] of groups.entries()) {
+    const g = gameCache.get(eventId);
+    const headerLeft = g ? g.scoreLine : (groupLegs[0].gameName || "Game " + eventId);
+    const headerRight = g ? g.clock : "Loading…";
+
+    html += `<div class="game-group">
+      <div class="game-head">
+        <span>${esc(headerLeft)}</span>
+        <span class="game-clock">${esc(headerRight)}</span>
+      </div>`;
+
+    for (const leg of groupLegs) {
+      const statDef = STATS[leg.stat] || STATS.PTS;
+      const p = g?.players?.get(norm(leg.player));
+      const val = p ? statDef.keys.reduce((s, k) => s + (p[k] || 0), 0) : null;
+      const hit = val !== null && val >= leg.target;
+      if (hit) hitCount++;
+
+      const prev = prevValues.get(leg.id);
+      const bumped = prev !== undefined && val !== null && val > prev;
+      if (val !== null) prevValues.set(leg.id, val);
+
+      const pct = val !== null ? Math.min(100, (val / leg.target) * 100) : 0;
+      const minText = p ? `${p.MIN ?? 0}m` : "";
+      const foulWarn = p && p.PF >= 4 ? `<span class="badge-foul">${p.PF} PF</span>` : (p ? `${p.PF ?? 0} PF` : "");
+
+      let statusHtml = "";
+      if (hit) statusHtml = `<span class="badge-hit">✅ Hit</span>`;
+      else if (p?._dnp) statusHtml = `<span class="badge-dnp">DNP</span>`;
+      else if (!p) statusHtml = `<span>No stats yet</span>`;
+      else statusHtml = `<span>Need ${(leg.target - val).toFixed(leg.target % 1 ? 1 : 0)} more</span>`;
+
+      html += `<section class="leg ${hit ? "hit" : ""} ${bumped ? "bump" : ""}">
+        <div class="leg-top">
+          <div>
+            <div class="leg-title">${esc(p?._name || leg.player)} ${p?._team ? `(${esc(p._team)})` : ""}</div>
+            <div class="leg-sub">${leg.target}+ ${esc(statDef.label)}</div>
+          </div>
+          <button class="ghost" type="button" data-del="${leg.id}" aria-label="Remove leg">✕</button>
+        </div>
+        <div class="leg-mid">
+          <span class="stat-big">${val !== null ? val : "–"} / ${leg.target}</span>
+          <span class="meta">${statusHtml}${minText ? ` · ${minText} · ${foulWarn}` : ""}</span>
+        </div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </section>`;
+    }
+    html += `</div>`;
+  }
+
+  board.innerHTML = html;
+  const pill = $("summaryPill");
+  pill.textContent = `${hitCount} / ${legs.length} Hit`;
+  pill.classList.toggle("all-hit", hitCount === legs.length && legs.length > 0);
+}
+
+async function refresh() {
+  if (busy || !legs.length) {
+    render();
+    return;
+  }
+  busy = true;
+  const eventIds = [...new Set(legs.map(l => l.eventId))];
+
+  try {
+    const results = await Promise.all(
+      eventIds.map(async id => {
+        const d = await getJson("summary?event=" + id);
+        const c = d.header?.competitions?.[0];
+        const scoreLine = (c?.competitors || [])
+          .map(t => `${t.team.abbreviation} ${t.score ?? 0}`)
+          .join(" – ");
+        const clock = c?.status?.type?.shortDetail || "";
+        const completed = Boolean(c?.status?.type?.completed);
+        return [id, { scoreLine, clock, completed, players: extractPlayers(d) }];
+      })
+    );
+
+    results.forEach(([id, info]) => gameCache.set(id, info));
+    render();
+
+    const allFinal = results.every(([, info]) => info.completed);
+    const time = new Date().toLocaleTimeString();
+    if (allFinal) {
+      $("note").textContent = `Updated ${time}. All tracked games are final.`;
+      stopPolling();
+    } else {
+      $("note").textContent = `Updated ${time}. Auto-refreshes every 20s.`;
+      startPolling();
+    }
+  } catch (e) {
+    $("note").textContent = `Refresh error (${e.message}). Retrying shortly.`;
+  } finally {
+    busy = false;
+  }
+}
+
+function startPolling() {
+  if (timer) return;
+  timer = setInterval(() => {
+    if (!document.hidden) refresh();
+  }, POLL_MS);
+}
+
+function stopPolling() {
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+// Event listeners
+$("slateDate").addEventListener("change", e => loadSlate(e.target.value));
+$("gameSelect").addEventListener("change", loadRosterForSelectedGame);
+
+$("legForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const eventId = $("gameSelect").value;
+  if (!eventId) return;
+  const gameName = slateGames.find(g => g.id === eventId)?.name || "";
+  const player = $("playerInput").value.trim();
+  const stat = $("statSelect").value;
+  const target = Number($("targetInput").value);
+  if (!player || !target) return;
+
+  legs.push({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+    eventId,
+    gameName,
+    player,
+    stat,
+    target
+  });
+  saveState();
+  $("playerInput").value = "";
+  $("targetInput").value = "";
+  $("playerInput").focus();
+  refresh();
+});
+
+$("board").addEventListener("click", e => {
+  const id = e.target.closest("[data-del]")?.dataset.del;
+  if (!id) return;
+  legs = legs.filter(l => l.id !== id);
+  prevValues.delete(id);
+  saveState();
+  render();
+  if (!legs.length) stopPolling();
+});
+
+$("refreshBtn").addEventListener("click", refresh);
+
+$("clearBtn").addEventListener("click", () => {
+  if (!legs.length) return;
+  legs = [];
+  prevValues.clear();
+  saveState();
+  stopPolling();
+  render();
+  $("note").textContent = "Slip cleared.";
+});
+
+$("shareBtn").addEventListener("click", async () => {
+  if (!legs.length) return;
+  const payload = btoa(encodeURIComponent(JSON.stringify(legs)));
+  const url = `${location.origin}${location.pathname}#slip=${payload}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    $("note").textContent = "Shareable link copied to clipboard.";
+  } catch {
+    prompt("Copy this share link:", url);
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && legs.length) refresh();
+});
+
+// Boot
+loadState();
+loadSlate($("slateDate").value);
+render();
+if (legs.length) refresh();
+</script>
+</body>
+</html>
