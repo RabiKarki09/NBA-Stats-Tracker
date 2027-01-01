@@ -76,10 +76,22 @@
     input.num { width: 5.1rem; }
     button {
       cursor: pointer; font-weight: 600; background: var(--surface-2);
-      transition: opacity 0.15s ease, border-color 0.15s ease;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
     button:hover { border-color: #3b4f73; }
     button.primary { background: var(--green); color: #052e20; border-color: var(--green); font-weight: 700; }
+    button.danger {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.45);
+      font-weight: 700;
+      margin-left: 0.55rem;
+    }
+    button.danger:hover {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
     button.ghost {
       background: transparent; border-color: transparent; color: var(--muted);
       padding: 0.2rem 0.4rem; min-height: auto;
@@ -98,7 +110,7 @@
       gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.85rem;
       font-size: 0.8rem; color: var(--muted);
     }
-    .toolbar-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .toolbar-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
     .toolbar-actions button { padding: 0.32rem 0.65rem; min-height: auto; font-size: 0.78rem; }
 
     .game-group { margin-bottom: 1.2rem; }
@@ -263,7 +275,7 @@
       <button id="copyTextBtn" type="button">Copy Slip</button>
       <button id="copyTeamsBtn" type="button">Copy Teams</button>
       <button id="shareBtn" type="button">Share Link</button>
-      <button id="clearBtn" type="button">Clear Slip</button>
+      <button id="clearBtn" class="danger" type="button">🗑 Clear Slip</button>
     </div>
   </div>
 
@@ -279,7 +291,7 @@ const LEAGUES = {
 };
 
 const STORAGE_KEY = "nba_live_tracker_v2";
-const POLL_MS = 15000;
+const POLL_MS = 5000;
 
 const BASKETBALL_STATS = {
   PTS:  { keys: ["PTS"], label: "PTS", short: "P" },
@@ -991,7 +1003,7 @@ async function refresh() {
       $("note").textContent = `Updated ${time} · All tracked games are final.`;
       stopPolling();
     } else {
-      $("note").textContent = `Updated ${time} · Live refresh every 15s.`;
+      $("note").textContent = `Updated ${time} · Live refresh every ${POLL_MS / 1000}s.`;
       startPolling();
     }
   } catch (e) {
@@ -1186,6 +1198,7 @@ $("refreshBtn").addEventListener("click", refresh);
 
 $("clearBtn").addEventListener("click", () => {
   if (!legs.length) return;
+  if (!confirm("Clear all legs from your slip?")) return;
   legs = [];
   prevValues.clear();
   saveState();
